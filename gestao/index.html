@@ -5260,21 +5260,41 @@ function gerarFinanceiro(){
       porMec[key]=porMec[key]||{nome:mec?mec.nome:'Sem mecânico definido',perc:mec?(mec.percentual!=null?mec.percentual:50):50,total:0,itens:[]};
       const vLiq=Math.max(0,(Number(m.valor)||0)-descontoMdoLinha(o,m.id));
       porMec[key].total+=vLiq; porMec[key].itens.push({o,m,vLiq,dref}); }); });
+  // Acerto do mês: comissão do mês inteiro x pagamentos (adiantamentos) já feitos ao mecânico
+  const compRel=(finDe||'').slice(0,7); const acertoOk=(finStatus==='executado' && /^\d{4}-\d{2}$/.test(compRel) && (finAte||'').slice(0,7)===compRel);
+  // Comissão do mês x saídas referentes a ela: adiantamentos com "Abate do fechamento de" = este mês,
+  // ou, com o campo em branco, com data dentro do mês. Um pagamento feito no mês seguinte para quitar este mês entra aqui.
+  function acertoMesMec(mid,perc){ const [y,mo]=compRel.split('-').map(Number); const de1=compRel+'-01', ate1=compRel+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0');
+    let mdo=0; (state.ordens||[]).forEach(o=>{ if(osStatus(o)!=='executado') return; const d=dataFechamentoOS(o); if(!d||d<de1||d>ate1) return;
+      (o.maodeobra||[]).forEach(m=>{ if(m.terc) return; if(mdoMecanicoId(o,m)!==mid) return; mdo+=Math.max(0,(Number(m.valor)||0)-descontoMdoLinha(o,m.id)); }); });
+    const pags=(state.caixa||[]).filter(x=>x.tipo==='saida'&&x.categoria==='adiantamento'&&x.funcionario_id===mid&&x.data&&((x.competencia||x.data.slice(0,7))===compRel)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+    const receber=Math.round(mdo*perc/100*100)/100; const pago=pags.reduce((s,x)=>s+(Number(x.valor)||0),0);
+    return {mdo,receber,pago,falta:Math.round((receber-pago)*100)/100,pags}; }
+  function acertoHtml(a){ const nm=nomeMesComp(compRel);
+    const lista=a.pags.length?a.pags.map(x=>`<div class="row click" onclick='movimentoModal("saida","${x.id}")'><div class="main"><div class="t">${fmtBR(parseISO(x.data))}${x.descricao?(' · '+esc(x.descricao)):''}</div>${x.data.slice(0,7)!==compRel?`<div class="s">pago em ${nomeMesComp(x.data.slice(0,7))}, referente a ${nm}</div>`:''}</div><span class="valor-tag">${moneyFmt(x.valor)}</span></div>`).join(''):'<div class="cx-mini" style="padding:6px 0">Nenhuma saída referente a '+nm+'.</div>';
+    return `<div style="border-top:1px solid var(--line2);margin-top:10px;padding-top:8px"><div class="cx-mini" style="margin-bottom:4px"><b>Acerto de ${nm}</b> (mês inteiro)</div>
+      <div class="fin-kv"><span>Comissão do mês</span><b>${moneyFmt(a.receber)}</b></div>
+      <div class="fin-kv" style="color:var(--amber)"><span>Já pago (${a.pags.length})</span><b>${moneyFmt(a.pago)}</b></div>
+      <div class="fin-kv"><span><b>${a.falta>=0?'Falta pagar':'Pago a mais'}</b></span><b style="color:${a.falta>=0?'var(--green)':'var(--red)'}">${moneyFmt(Math.abs(a.falta))}</b></div>
+      <details style="margin-top:6px"><summary>Ver pagamentos (${a.pags.length})</summary><div class="rows" style="margin-top:8px">${lista}</div></details></div>`; }
   const box=document.getElementById('finResultado'); const keys=Object.keys(porMec);
   const rotulo=finStatus==='executado'?'executada (finalizada)':finStatus==='andamento'?'aprovada (em andamento)':finStatus==='rejeitado'?'de orçamento (rejeitada)':'(todas)';
   if(!keys.length){ box.innerHTML=`<div class="note empty-note">Nenhuma mão de obra ${rotulo} nesse período.</div>`; return; }
-  let totalGeral=0, totalReceber=0;
+  let totalGeral=0, totalReceber=0, totPago=0, totFalta=0, temAcerto=false;
   const blocos=keys.sort((a,b)=>porMec[b].total-porMec[a].total).map(k=>{ const g=porMec[k]; const receber=g.total*g.perc/100; totalGeral+=g.total; totalReceber+=receber;
+    const ac=(acertoOk&&k!=='__sem__')?acertoMesMec(k,Number(g.perc)||0):null; if(ac){ temAcerto=true; totPago+=ac.pago; totFalta+=ac.falta; }
     const det=g.itens.sort((a,b)=>(a.dref||'').localeCompare(b.dref||'')).map(({o,m,vLiq,dref})=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
       return `<div class="row click" onclick='go("os","${o.id}")'><div class="main"><div class="t">${esc(m.desc||'Mão de obra')} <span class="valor-tag">${moneyFmt(vLiq)}${vLiq<(Number(m.valor)||0)?` <span class="cx-mini">(c/ desc.)</span>`:''}</span></div>
         <div class="s">${dref?fmtBR(parseISO(dref)):'—'} · ${esc(c?.nome||'')} · ${esc(v?nomeVeiculo(v):'')} ${esc(v?.placa||'')}</div></div></div>`; }).join('');
     return `<div class="panel" style="margin-bottom:10px"><div class="fin-h"><b>👨‍🔧 ${esc(g.nome)}</b><span class="badge prev">${g.perc}%</span></div>
       <div class="fin-kv"><span>Mão de obra total</span><b>${moneyFmt(g.total)}</b></div>
       <div class="fin-kv green"><span>A receber (${g.perc}%)</span><b>${moneyFmt(receber)}</b></div>
-      <details style="margin-top:8px"><summary>Ver ${g.itens.length} lançamento(s)</summary><div class="rows" style="margin-top:8px">${det}</div></details></div>`;
+      <details style="margin-top:8px"><summary>Ver ${g.itens.length} lançamento(s)</summary><div class="rows" style="margin-top:8px">${det}</div></details>${ac?acertoHtml(ac):''}</div>`;
   }).join('');
   box.innerHTML=blocos+`<div class="os-total" style="border-top:1px solid var(--line2);margin-top:6px;padding-top:10px"><span class="l"><b>Total de mão de obra no período</b></span><span class="v"><b>${moneyFmt(totalGeral)}</b></span></div>
-    <div class="os-total"><span class="l green"><b>Total a pagar aos mecânicos</b></span><span class="v green"><b>${moneyFmt(totalReceber)}</b></span></div>`;
+    <div class="os-total"><span class="l green"><b>Total a pagar aos mecânicos</b></span><span class="v green"><b>${moneyFmt(totalReceber)}</b></span></div>${temAcerto?`
+    <div class="os-total"><span class="l" style="color:var(--amber)"><b>Já pago da comissão de ${nomeMesComp(compRel)}</b></span><span class="v" style="color:var(--amber)"><b>${moneyFmt(totPago)}</b></span></div>
+    <div class="os-total"><span class="l"><b>Falta pagar de ${nomeMesComp(compRel)} (mês inteiro)</b></span><span class="v" style="color:${totFalta>=0?'var(--green)':'var(--red)'}"><b>${moneyFmt(totFalta)}</b></span></div>`:''}`;
 }
 
 /* ==================================================================
