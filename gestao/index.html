@@ -5384,6 +5384,7 @@ function revalidarAposSync(){
   if(overAberto || editando || modalMinimizado) return; // não redesenha enquanto edita
   const atual=(histStack[histStack.length-1]||{}).screen;
   if(['fiscal','estoque','notas_compra'].includes(atual)) return; // dados do fiscal: atualizam ao abrir a tela, não piscam a cada minuto
+  if(atual==='financeiro' && finAtiva==='relatorio') return; // relatório gerado fica parado na tela; "Gerar relatório" já usa os dados novos
   refreshAtual();
 }
 let pendJaMostrada=false;
