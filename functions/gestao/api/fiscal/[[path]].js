@@ -1224,7 +1224,10 @@ function danfeHtml(n) {
 
 /** Saldo por peça, só das notas que contam no estoque, com as notas de onde vem. */
 async function estoque(DB) {
-  const r = await DB.prepare(`SELECT i.id, i.peca_id, i.descricao, i.unidade, i.qtde, COALESCE(i.custo_unit, i.valor_unit) AS valor_unit, i.ncm, n.chave, n.nome_emit, n.numero, n.dh_emi,
+  // Custo sem o frete rateado (regra de 28/11/2026): o frete da nota não entra no valor da peça.
+  const r = await DB.prepare(`SELECT i.id, i.peca_id, i.descricao, i.unidade, i.qtde, COALESCE(i.custo_unit, i.valor_unit) - CASE
+        WHEN i.custo_unit IS NULL THEN 0 WHEN n.status='manual' THEN i.custo_unit - i.valor_unit
+        ELSE COALESCE((SELECT SUM(COALESCE(x.v_frete,0)) / NULLIF(SUM(x.qtde),0) FROM nfe_entrada_itens x WHERE x.chave=i.chave), 0) END AS valor_unit, i.ncm, n.chave, n.nome_emit, n.numero, n.dh_emi,
       p.codigo, p.nome AS peca_nome, (SELECT COALESCE(SUM(qtde),0) FROM nfe_destinos d WHERE d.item_id=i.id) + ${SQL_DEVOLVIDO} AS destinado
     FROM nfe_entrada_itens i JOIN nfe_entrada n ON n.chave=i.chave LEFT JOIN pecas p ON p.id=i.peca_id
     WHERE n.status IN ('completa','manual') AND COALESCE(n.historico,0)=0 AND COALESCE(n.devolucao_forn,0)=0 ORDER BY n.dh_emi`).all();

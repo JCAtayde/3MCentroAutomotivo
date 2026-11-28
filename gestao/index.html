@@ -2790,7 +2790,7 @@ function osVincLista(){ const el=document.getElementById('vincLista'); if(!el||!
   const titulo=osVinc.filtro.trim()?'Resultado da busca':`Parecidas com "${esc(row.nome||'')}"`;
   el.innerHTML=cands.length?`<div class="s" style="margin-bottom:4px"><b>${titulo}</b></div><div class="rows">${cands.map(({n,i})=>`<div class="row" style="flex-wrap:wrap"><div class="main"><div class="t">${esc(i.descricao||'')}</div>
       <div class="s">${n.historico?'📄 Nota (fora do estoque)':'📦 Em estoque'} · ${n.status==='manual'?'compra sem nota':('NF '+esc(n.numero||'—'))} · ${esc(n.nome_emit||'—')} · ${nfeFmtData(n.dh_emi)}${i.codigo?(' · cód. '+esc(i.codigo)):''}</div>
-      <div class="s">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} disponíveis · custo ${moneyFmt(nfeCustoItem(i))} cada</div></div>
+      <div class="s">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} disponíveis · custo ${moneyFmt(nfeCustoParaOS(i,getOS(osFormId)))} cada</div></div>
       <div class="acts"><input id="vq-${i.id}" inputmode="decimal" title="Quantidade" style="width:60px" value="${nfeQtd(Math.min(falta,Number(i.saldo)))}"><button type="button" class="btn sm gold" onclick='osVincLigar(this,"${n.chave}","${i.id}")'>Ligar</button></div></div>`).join('')}</div>`
     :`<div class="note empty-note" style="margin:0">${osVinc.filtro.trim()?'Nada encontrado com essa busca.':'Nenhuma peça parecida com saldo. Tente outro nome na busca acima.'}</div>`; }
 function osVincAtualizarLinha(row){ const o=getOS(osFormId); const it=o&&(o.itens||[]).find(x=>x.id===row.id); if(!it) return; row._orig=it; row.custo=(it.custo!=null&&it.custo!=='')?String(it.custo).replace('.',','):''; }
@@ -2856,7 +2856,7 @@ function comboEstoque(id,filtro){
   lista.sort((a,b)=>String(b.n.dh_emi||'').localeCompare(String(a.n.dh_emi||'')));
   return `<div class="combo-empty" style="font-weight:600">📦 No estoque</div>`+lista.slice(0,8).map(({n,i})=>`<div class="combo-opt" onmousedown='event.preventDefault(); comboPickEstoque("${id}","${n.chave}","${i.id}")'>
     ${esc(i.descricao||'')}${i.codigo?` <span class="combo-preco">cód. ${esc(i.codigo)}</span>`:''}
-    <div style="font-size:11px;color:var(--muted)">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque · ${n.status==='manual'?'compra sem nota':('NF '+esc(n.numero||'—'))} · ${esc(n.nome_emit||'—')} · ${nfeFmtData(n.dh_emi)}${pode('valores')?(' · custo '+moneyFmt(nfeCustoItem(i))):''}</div></div>`).join('');
+    <div style="font-size:11px;color:var(--muted)">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque · ${n.status==='manual'?'compra sem nota':('NF '+esc(n.numero||'—'))} · ${esc(n.nome_emit||'—')} · ${nfeFmtData(n.dh_emi)}${pode('valores')?(' · custo '+moneyFmt(nfeCustoParaOS(i,getOS(osFormId)))):''}</div></div>`).join('');
 }
 async function comboPickEstoque(id,chave,itemId){
   const r=osItens.find(x=>x.id===id); const n=notasCompra&&notasCompra.notas.find(x=>x.chave===chave); const i=n&&n.itens.find(x=>x.id===itemId); if(!r||!i) return;
@@ -3544,17 +3544,31 @@ async function carregarNotasCompra(){
   const r=await fetch(API_FISCAL+'/notas',{headers:{accept:'application/json'}});
   const d=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.error||('http '+r.status));
+  (d.notas||[]).forEach(nfeMarcarFrete);
   notasCompra=d; notasCompraEm=Date.now();
   sincronizarOrigensOS();
 }
-// Custo real do item: preço da nota + parte igual, por unidade, do frete, despesas e impostos da nota (calculado no servidor).
-function nfeCustoItem(i){ return Number(i.custo_unit!=null?i.custo_unit:i.valor_unit)||0; }
-function origemDaNota(n,i,d){ return {destino_id:d.id,item_id:i.id,chave:n.chave,qtde:Number(d.qtde)||0,fornecedor:n.nome_emit,cnpj:n.cnpj_emit,
-  fornecedor_id:n.fornecedor_id,nf:n.numero,serie:n.serie,data:n.dh_emi,custo:nfeCustoItem(i),preco_nota:i.valor_unit,descricao:i.descricao,
+// Custo calculado no servidor (custo_unit): preço da nota + parte igual, por unidade, do frete,
+// despesas e impostos da nota. É a regra antiga, que continua só nas OS abertas até 27/11/2026.
+function nfeCustoComFrete(i){ return Number(i.custo_unit!=null?i.custo_unit:i.valor_unit)||0; }
+// Regra nova (OS abertas a partir de 28/11/2026): o frete da nota não entra mais no custo da peça
+// nem no lucro da OS. O frete por unidade é o mesmo rateio que o servidor fez (frete da nota ÷ unidades).
+const CORTE_SEM_FRETE=new Date(2026,10,28).getTime(); // 28/11/2026 00:00, hora do aparelho
+function osSemFrete(o){ if(!o) return true; // OS ainda não salva = nova
+  const c=typeof o.criado==='number'?o.criado:Date.parse(o.criado||''); return c>=CORTE_SEM_FRETE; }
+function nfeMarcarFrete(n){ const its=n.itens||[]; let fr=0;
+  if(n.status==='manual'){ const i=its.find(x=>x.custo_unit!=null); fr=i?(Number(i.custo_unit)||0)-(Number(i.valor_unit)||0):0; }
+  else{ const un=its.reduce((s,i)=>s+(Number(i.qtde)||0),0); fr=un>0?its.reduce((s,i)=>s+(Number(i.v_frete)||0),0)/un:0; }
+  its.forEach(i=>{ i.frete_un=i.custo_unit!=null&&fr>0?fr:0; }); }
+// Custo da peça pela regra nova: o que veio do fornecedor na nota, sem o frete rateado.
+function nfeCustoItem(i){ return Math.max(0,Math.round((nfeCustoComFrete(i)-(Number(i.frete_un)||0))*10000)/10000); }
+function nfeCustoParaOS(i,o){ return osSemFrete(o)?nfeCustoItem(i):nfeCustoComFrete(i); }
+function origemDaNota(n,i,d,o){ return {destino_id:d.id,item_id:i.id,chave:n.chave,qtde:Number(d.qtde)||0,fornecedor:n.nome_emit,cnpj:n.cnpj_emit,
+  fornecedor_id:n.fornecedor_id,nf:n.numero,serie:n.serie,data:n.dh_emi,custo:nfeCustoParaOS(i,o),preco_nota:i.valor_unit,descricao:i.descricao,
   codigo_forn:i.codigo,ncm:i.ncm,cfop:i.cfop,peca_id:i.peca_id,peca_codigo:i.peca_codigo}; }
 // A ligação nota → OS vale pelo que está gravado na nota (servidor). A cópia dentro da OS é
 // refeita daqui: entra o que faltar (a OS pode ter sido recarregada antes de salvar), sai o
-// que foi desfeito e o custo acompanha o custo real da nota.
+// que foi desfeito e o custo acompanha o custo real da nota (com ou sem frete, pela data da OS).
 function sincronizarOrigensOS(){
   if(!notasCompra||!(state.ordens||[]).length) return;
   const notas=notasCompra.notas||[]; const porDest={}; const carregadas=new Set(notas.map(n=>n.chave));
@@ -3563,7 +3577,7 @@ function sincronizarOrigensOS(){
   (state.ordens||[]).forEach(o=>(o.itens||[]).forEach(it=>{ if(!it.origens) return; let m=false;
     // Só tira o que é de nota carregada (a lista traz as 500 mais recentes).
     const antes=it.origens.length; it.origens=it.origens.filter(x=>porDest[x.destino_id]||!carregadas.has(x.chave)); if(it.origens.length!==antes) m=true;
-    it.origens.forEach(x=>{ const r=porDest[x.destino_id]; if(!r) return; const novo=origemDaNota(r.n,r.i,r.d);
+    it.origens.forEach(x=>{ const r=porDest[x.destino_id]; if(!r) return; const novo=origemDaNota(r.n,r.i,r.d,o);
       ['custo','qtde','peca_id','peca_codigo'].forEach(k=>{ if(novo[k]!=null&&x[k]!==novo[k]){ x[k]=novo[k]; m=true; } }); });
     // O custo de item ligado é sempre o da nota, mesmo que tenha sido digitado outro por cima.
     const c=custoItemPelasNotas(it); if(c!=null&&Number(it.custo)!==c) m=true;
@@ -3571,15 +3585,17 @@ function sincronizarOrigensOS(){
   Object.values(porDest).forEach(({n,i,d})=>{ const o=getOS(d.ordem_id); const it=o&&(o.itens||[]).find(x=>x.id===d.os_item_id); if(!it) return;
     if((it.origens||[]).some(x=>x.destino_id===d.id)) return;
     if(it.custo_orcado===undefined) it.custo_orcado=(it.custo===undefined?null:it.custo);
-    const orig=origemDaNota(n,i,d); it.origens=(it.origens||[]).concat([orig]); it.peca_id=orig.peca_id; it.peca_codigo=orig.peca_codigo; it.ncm=orig.ncm;
+    const orig=origemDaNota(n,i,d,o); it.origens=(it.origens||[]).concat([orig]); it.peca_id=orig.peca_id; it.peca_codigo=orig.peca_codigo; it.ncm=orig.ncm;
     recalcCustoItemOS(it); o.atualizado=Date.now(); mudou=true; });
   if(mudou) salvar();
 }
-// O que a nota cobra além dos produtos (frete, despesas, impostos) é dividido igualmente por unidade comprada.
+// O que a nota cobra além dos produtos (despesas, impostos) é dividido igualmente por unidade comprada.
+// O frete não entra no custo (só nas OS abertas até 27/11/2026).
 function nfeComposicaoCusto(i){
-  const extra=nfeCustoItem(i)-(Number(i.valor_unit)||0);
-  if(Math.abs(extra)<0.005) return `${moneyFmt(i.valor_unit)} cada`;
-  return `${moneyFmt(i.valor_unit)} ${extra>0?'+':'−'} ${moneyFmt(Math.abs(extra))} ${extra>0?'de frete/despesas':'de desconto'} da nota (parte igual por unidade) = <b style="color:var(--txt)">custo ${moneyFmt(nfeCustoItem(i))} cada</b>`;
+  const extra=nfeCustoItem(i)-(Number(i.valor_unit)||0), fr=Number(i.frete_un)||0;
+  const semFrete=fr>0.004?` <span style="color:var(--muted)">(frete de ${moneyFmt(fr)} por unidade fica fora do custo)</span>`:'';
+  if(Math.abs(extra)<0.005) return `${moneyFmt(i.valor_unit)} cada${semFrete}`;
+  return `${moneyFmt(i.valor_unit)} ${extra>0?'+':'−'} ${moneyFmt(Math.abs(extra))} ${extra>0?'de despesas/impostos':'de desconto'} da nota (parte igual por unidade) = <b style="color:var(--txt)">custo ${moneyFmt(nfeCustoItem(i))} cada</b>${semFrete}`;
 }
 function renderNotasCompra(){
   const box=document.getElementById('notasCompraBox'); if(!box) return;
@@ -3821,7 +3837,7 @@ function escolherOSDestino(oid){
   const primeiro=(o.itens||[]).find(it=>(Number(it.qtde)||1)>itemOsVinculado(it))||o.itens[0];
   const sugestao=Math.min(i.saldo, Math.max(1,(Number(primeiro.qtde)||1)-itemOsVinculado(primeiro)));
   openModal(`<h3>${esc(nfeOsRotulo(o))}</h3>
-    <div class="note">Da nota: ${esc(i.descricao)} (${nfeQtd(i.saldo)} disponíveis · custo ${moneyFmt(nfeCustoItem(i))} cada, já com frete e despesas)</div>
+    <div class="note">Da nota: ${esc(i.descricao)} (${nfeQtd(i.saldo)} disponíveis · custo ${moneyFmt(nfeCustoParaOS(i,o))} cada${osSemFrete(o)?', sem o frete':', com frete (OS de antes de 28/11/2026)'})</div>
     <div class="field" style="margin-top:10px"><label>Peça do orçamento</label><select id="dstItem" onchange="const f=+this.selectedOptions[0].dataset.falta; if(f>0) document.getElementById('dstQtd').value=Math.min(f,${i.saldo});">${opts}</select></div>
     <div class="field"><label>Quantidade para esta OS</label><input id="dstQtd" inputmode="decimal" value="${sugestao}"></div>
     <div class="note" style="font-size:12px">O cliente continua vendo só o nome e o valor do orçamento. Fornecedor, nota e custo real ficam guardados por dentro da OS (🔒).${i.saldo>sugestao?' O que sobrar fica no estoque.':''}</div>
@@ -3847,6 +3863,9 @@ async function registrarDestino(chave,itemId,oid,osItemId,qtde){
   const orig=await fiscalPost('destinar',{item_id:itemId,ordem_id:oid,os_item_id:osItemId,qtde,quem:u.nome||''});
   // A OS é buscada só agora: a sincronização automática pode ter trocado os objetos durante a espera.
   const o=getOS(oid); const it=o&&(o.itens||[]).find(x=>x.id===osItemId);
+  // O servidor devolve o custo com frete; OS nova fica com o preço do fornecedor, sem o frete.
+  const nc=notasCompra&&notasCompra.notas.find(x=>x.chave===chave); const nic=nc&&nc.itens.find(x=>x.id===itemId);
+  if(nic) orig.custo=nfeCustoParaOS(nic,o);
   if(it){ if(it.custo_orcado===undefined) it.custo_orcado=(it.custo===undefined?null:it.custo);
     it.origens=(it.origens||[]).concat([orig]); it.peca_id=orig.peca_id; it.peca_codigo=orig.peca_codigo; it.ncm=orig.ncm;
     recalcCustoItemOS(it); o.atualizado=Date.now(); salvar(); }
