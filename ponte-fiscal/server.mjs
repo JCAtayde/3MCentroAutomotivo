@@ -15,15 +15,9 @@
 //                                                    põe o QR Code (NFC-e, com o CSC) e envia
 //   { acao: "nfe_cancelar", chave, nProt, xJust, tpAmb }  evento 110111
 //
-// NFS-e de Goiânia (NotaControl/ISS.net, padrão nacional, leiaute 1.00 sem IBS/CBS):
-//   { acao: "nfse_disponivel", tpAmb, im }           números de DPS liberados pela prefeitura
-//   { acao: "nfse_gerar", tpAmb, infDPS, validar }   assina a <infDPS> montada pelo sistema e
-//                                                    envia (GerarNfse) ou só confere (ValidarXml)
-//   { acao: "nfse_cancelar", tpAmb, chave, cMotivo, xMotivo }  evento 101101
-//   { acao: "nfse_links", tpAmb, im, numero }        links oficiais da nota (QR Code do DANFSe)
-//
 // NFS-e pela API do Ambiente Nacional (Sefin Nacional): desde a competência 11/2026 Goiânia recusa
-// o Simples pelo webservice municipal (EM110). REST + JSON, mTLS com o certificado, XML em GZip/base64
+// o Simples pelo webservice municipal (EM110); o caminho antigo (NotaControl/ISS.net) foi retirado.
+// REST + JSON, mTLS com o certificado, XML em GZip/base64
 // (OpenAPI conferida em 06/11/2026: POST /nfse {dpsXmlGZipB64}, GET /dps/{id}, GET /nfse/{chave},
 // POST /nfse/{chave}/eventos {pedidoRegistroEventoXmlGZipB64}). tpAmb 2 = produção restrita (teste).
 //   { acao: "nfse_nac_gerar", tpAmb, infDPS }        assina a <infDPS> e envia
@@ -218,27 +212,6 @@ function chamarSoap(url, envelope, comCertificado = true, cabecalhos = { "conten
     req.end();
   });
 }
-
-/** GET com o certificado da 3M (só leitura): usado para conferir o WSDL da NFS-e de Goiânia. */
-function obterComCertificado(url) {
-  return new Promise((resolve) => {
-    if (!cred()) return resolve({ status: 0, corpo: "" });
-    const req = https.request(url, { method: "GET", agent: cred().agente, timeout: 20_000 }, (res) => {
-      const partes = [];
-      res.on("data", (p) => partes.push(p));
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, corpo: Buffer.concat(partes).toString("utf8") }));
-    });
-    req.on("timeout", () => req.destroy(new Error("sem resposta em 20 s")));
-    req.on("error", (e) => resolve({ status: 0, corpo: "", erro: e.message }));
-    req.end();
-  });
-}
-
-// Webservice da NFS-e (padrão nacional) da NotaControl/ISS.net: endereços a confirmar.
-const NFSE_WSDL = {
-  homologacao: "https://nfse.issnetonline.com.br/wsnfsenacional/homologacao/nfse.asmx?wsdl",
-  goiania: "https://nfse.issnetonline.com.br/wsnfsenacional/goiania/nfse.asmx?wsdl",
-};
 
 function envelope(wsdl, conteudo) {
   return (
@@ -533,149 +506,12 @@ async function cancelarGo(chave, nProt, xJust, tpAmb) {
     xml: ok ? `<?xml version="1.0" encoding="UTF-8"?><procEventoNFe xmlns="${NS_NFE}" versao="1.00">${evento}${retXml}</procEventoNFe>` : null };
 }
 
-// ---------- NFS-e de Goiânia (NotaControl / ISS.net) ----------
+// ---------- NFS-e: constantes da DPS (padrão nacional) ----------
 
 const NS_NFSE = "http://www.sped.fazenda.gov.br/nfse";
-// Endereços conferidos com o certificado da 3M em 30/10/2026 (WSDL com todas as operações).
-const NFSE_URL = {
-  1: "https://nfse.issnetonline.com.br/wsnfsenacional/goiania/nfse.asmx",
-  2: "https://nfse.issnetonline.com.br/wsnfsenacional/homologacao/nfse.asmx",
-};
 const VERSAO_NFSE = "1.00"; // 1.00 = sem o grupo IBS/CBS, como a NFS-e nº 25 da 3M (23/10/2026)
 const VER_APLIC = "3M-Gestao-1.0";
 const escXml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const desescXml = (t) => String(t).replace(/^\s*<!\[CDATA\[([\s\S]*)\]\]>\s*$/, "$1")
-  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&");
-
-// Forma do envelope que a prefeitura aceita. O manual não detalha o cabeçalho; FORMATO_NFSE é o
-// que a sondagem (diagnóstico, só consulta) mostrar que funciona.
-// Sondagem de 30/10/2026: só o XML cru dentro dos campos, com os campos no namespace da NFS-e, passa do
-// cabeçalho (texto escapado ou CDATA dão E183/E160, com qualquer versão ou namespace).
-const FORMATO_NFSE = { versaoCabec: "1.00", declaracao: false, cdata: false, nsFilhos: true, cabecSemNs: false, cru: true };
-
-function montarCabecNfse(f) {
-  return (f.declaracao ? `<?xml version="1.0" encoding="UTF-8"?>` : "") +
-    `<cabecalho${f.cabecSemNs ? "" : ` xmlns="${NS_NFSE}"`} versao="${f.versaoCabec}"><versaoDados>${f.versaoCabec}</versaoDados></cabecalho>`;
-}
-
-/** Chama uma operação do webservice: cabeçalho e dados vão como texto (nfseCabecMsg / nfseDadosMsg). */
-// Produção: um endereço por município (…/wsnfsenacional/<município>/nfse.asmx); só letras, sempre no domínio do ISS.net.
-const urlNfse = (tpAmb, municipio) => tpAmb === 2 ? NFSE_URL[2]
-  : (/^[a-z]{3,40}$/.test(String(municipio || "")) ? `https://nfse.issnetonline.com.br/wsnfsenacional/${municipio}/nfse.asmx` : NFSE_URL[1]);
-
-async function soapNfse(tpAmb, operacao, dados, formato = FORMATO_NFSE, municipio) {
-  const f = { ...FORMATO_NFSE, ...formato };
-  // cru: o XML vai como elementos dentro do campo (o servidor pode ler o InnerXml em vez do texto).
-  const texto = (t) => (f.cru ? t.replace(/^<\?xml[^>]*\?>/, "") : f.cdata ? `<![CDATA[${t}]]>` : escXml(t));
-  // nsFilhos=false: no WSDL nfseCabecMsg/nfseDadosMsg são elementos locais sem namespace (elementFormDefault
-  // padrão = unqualified). nsFilhos=true: o xmlns padrão no pai, que os põe no namespace da NFS-e.
-  const abre = f.nsFilhos ? `<${operacao} xmlns="${NS_NFSE}">` : `<ws:${operacao} xmlns:ws="${NS_NFSE}">`;
-  const fecha = f.nsFilhos ? `</${operacao}>` : `</ws:${operacao}>`;
-  const env =
-    `<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>` +
-    `${abre}<nfseCabecMsg>${texto(montarCabecNfse(f))}</nfseCabecMsg><nfseDadosMsg>${texto(dados)}</nfseDadosMsg>${fecha}` +
-    `</soap:Body></soap:Envelope>`;
-  const r = await chamarSoap(urlNfse(tpAmb, municipio), env, true, { "content-type": "text/xml; charset=utf-8", SOAPAction: `"${NS_NFSE}/${operacao}"` });
-  // O WSDL fala em <outputXML> (texto), mas Goiânia devolve o XML direto dentro de <{operação}Response>.
-  let saida = tag(r.corpo, "outputXML");
-  if (saida == null) saida = tag(r.corpo, `${operacao}Response`);
-  else saida = desescXml(saida);
-  if (r.status !== 200 || saida == null) {
-    const motivo = tag(r.corpo, "faultstring") ?? tag(r.corpo, "Text") ?? r.corpo.slice(0, 1500);
-    throw new Error(`prefeitura respondeu ${r.status}: ${String(motivo).replace(/\s+/g, " ").trim()}`);
-  }
-  // Se ainda vier como texto escapado (&lt;...), desfaz o escape.
-  const xml = /^\s*&lt;/.test(saida) ? desescXml(saida) : saida;
-  console.log(`[nfse ${operacao}] ${xml.replace(/\s+/g, " ").slice(0, 1500)}`); // enquanto a integração é nova
-  return xml;
-}
-
-/** Mensagens de retorno (erros e alertas) da prefeitura. */
-function mensagensNfse(xml, grupo) {
-  const bloco = tag(xml, grupo);
-  if (!bloco) return [];
-  const lista = [...bloco.matchAll(/<(?:\w+:)?MensagemRetorno>([\s\S]*?)<\/(?:\w+:)?MensagemRetorno>/g)].map((m) => ({
-    codigo: tag(m[1], "Codigo"), mensagem: tag(m[1], "Mensagem"), correcao: tag(m[1], "Correcao") ?? undefined,
-  }));
-  // Códigos "S…" são de sucesso (ex.: S000 "XML válido. Validação realizada com sucesso.") e vêm na mesma lista.
-  return lista.filter((e) => !/^S/i.test(String(e.codigo || "")));
-}
-
-const consultaDisponivel = (im) => `<ConsultarDpsDisponivelEnvio xmlns="${NS_NFSE}"><Prestador><CNPJ>${cnpjAtual()}</CNPJ><IM>${im}</IM></Prestador><Pagina>1</Pagina></ConsultarDpsDisponivelEnvio>`;
-
-/** Sondagem (só consulta, homologação): qual forma de cabeçalho a prefeitura aceita. */
-async function sondarFormatoNfse(im) {
-  // 30/10/2026: texto escapado e CDATA (1.00/1.01, com/sem declaração e namespace) deram todos E183+E160.
-  const variantes = {
-    "cru 1.00": { versaoCabec: "1.00", cru: true },
-    "cru 1.01": { versaoCabec: "1.01", cru: true },
-    "cru 1.00+nsFilhos": { versaoCabec: "1.00", cru: true, nsFilhos: true },
-    "cru 1.01+nsFilhos": { versaoCabec: "1.01", cru: true, nsFilhos: true },
-  };
-  const saida = {};
-  for (const [nome, f] of Object.entries(variantes)) {
-    try {
-      const xml = await soapNfse(2, "ConsultarDpsDisponivel", consultaDisponivel(im), f);
-      const erros = mensagensNfse(xml, "ListaMensagemRetorno").map((e) => e.codigo);
-      saida[nome] = erros.length ? erros.join(",") : "ACEITO: " + xml.replace(/\s+/g, " ").slice(0, 200);
-    } catch (e) { saida[nome] = "erro: " + e.message.slice(0, 120); }
-  }
-  return saida;
-}
-
-async function nfseDisponivel(tpAmb, im, municipio) {
-  const xml = await soapNfse(tpAmb, "ConsultarDpsDisponivel", consultaDisponivel(im), undefined, municipio);
-  const dps = [...xml.matchAll(/<(?:\w+:)?DpsDisponivel>([\s\S]*?)<\/(?:\w+:)?DpsDisponivel>/g)]
-    .map((m) => ({ numero: tag(m[1], "NumDPS"), serie: tag(m[1], "SerieDPS") }));
-  return { dps, erros: mensagensNfse(xml, "ListaMensagemRetorno"), resposta: dps.length ? undefined : xml.slice(0, 2000) };
-}
-
-/** Assina a <infDPS> montada pelo sistema e envia (ou só valida). */
-async function nfseGerar(tpAmb, infDPS, validar, municipio) {
-  const id = (infDPS.match(/^<infDPS Id="(DPS[0-9A-Z]{42})">/) ?? [])[1];
-  if (!id) throw new Error("infDPS sem Id válido");
-  const dps = `<DPS versao="${VERSAO_NFSE}">${infDPS}${assinar(infDPS, id, NS_NFSE)}</DPS>`;
-  const envio = `<GerarNfseEnvio xmlns="${NS_NFSE}">${dps}</GerarNfseEnvio>`;
-  const xml = await soapNfse(tpAmb, validar ? "ValidarXml" : "GerarNfse", envio, undefined, municipio);
-  const erros = mensagensNfse(xml, "ListaMensagemRetorno");
-  const alertas = mensagensNfse(xml, "ListaMensagemAlertaRetorno");
-  const sucesso = [...xml.matchAll(/<(?:\w+:)?Codigo>(S\d+)<\/(?:\w+:)?Codigo>\s*<(?:\w+:)?Mensagem>([^<]*)/g)].map((m) => `${m[1]} ${m[2].trim()}`);
-  const nfse = (xml.match(/<(?:\w+:)?NFSe[\s>][\s\S]*<\/(?:\w+:)?NFSe>/) ?? [])[0] ?? null;
-  const chave = nfse ? ((nfse.match(/<(?:\w+:)?infNFSe[^>]*\sId="NFS([0-9A-Z]{50})"/) ?? [])[1] ?? null) : null;
-  return {
-    ok: validar ? erros.length === 0 : !!chave,
-    validacao: !!validar, sucesso, chave, numero: nfse ? tag(nfse, "nNFSe") : null, cStat: nfse ? tag(nfse, "cStat") : null,
-    dhProc: nfse ? tag(nfse, "dhProc") : null, erros, alertas,
-    xml: nfse ? `<?xml version="1.0" encoding="UTF-8"?>${nfse}` : null, dps,
-    resposta: !nfse && !erros.length ? xml.slice(0, 2000) : undefined,
-  };
-}
-
-function pedidoCancelamentoNfse(tpAmb, chave, cMotivo, xMotivo) {
-  const id = `PRE${chave}101101`;
-  const inf =
-    `<infPedReg Id="${id}"><tpAmb>${tpAmb}</tpAmb><verAplic>${VER_APLIC}</verAplic><dhEvento>${dataHoraBrasilia()}</dhEvento>` +
-    `<CNPJAutor>${cnpjAtual()}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
-    `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>${cMotivo}</cMotivo><xMotivo>${escXml(xMotivo)}</xMotivo></e101101></infPedReg>`;
-  return `<CancelarNfseEnvio xmlns="${NS_NFSE}"><pedRegEvento versao="${VERSAO_NFSE}">${inf}${assinar(inf, id, NS_NFSE)}</pedRegEvento></CancelarNfseEnvio>`;
-}
-
-/** Links oficiais da NFS-e (visualização e verificação de autenticidade), pelo número. Só consulta. */
-async function nfseLinks(tpAmb, im, numero, municipio) {
-  const envio = `<ConsultarUrlNfseEnvio xmlns="${NS_NFSE}"><Prestador><CNPJ>${cnpjAtual()}</CNPJ><IM>${im}</IM></Prestador><NumeroNfse>${numero}</NumeroNfse><Pagina>1</Pagina></ConsultarUrlNfseEnvio>`;
-  const xml = await soapNfse(tpAmb, "ConsultarUrlNfse", envio, undefined, municipio);
-  const l = tag(xml, "Links") ?? "";
-  return { visualizar: tag(l, "UrlVisualizacaoNfse"), autenticidade: tag(l, "UrlVerificaAutenticidade"),
-    nacional: tag(l, "UrlVisualizacaoNfseNacional"), erros: mensagensNfse(xml, "ListaMensagemRetorno") };
-}
-
-async function nfseCancelar(tpAmb, chave, cMotivo, xMotivo, municipio) {
-  const xml = await soapNfse(tpAmb, "CancelarNfse", pedidoCancelamentoNfse(tpAmb, chave, cMotivo, xMotivo), undefined, municipio);
-  const erros = mensagensNfse(xml, "ListaMensagemRetorno");
-  const evento = tag(xml, "ListaEvento");
-  return { cancelada: !!evento && !erros.length, erros, xml: evento ? `<?xml version="1.0" encoding="UTF-8"?>${xml}` : null,
-    resposta: !evento && !erros.length ? xml.slice(0, 2000) : undefined };
-}
 
 // ---------- NFS-e: API do Ambiente Nacional ----------
 const SEFIN_NAC = { 1: "https://sefin.nfse.gov.br/SefinNacional", 2: "https://sefin.producaorestrita.nfse.gov.br/SefinNacional" };
@@ -854,15 +690,6 @@ const servidor = http.createServer(async (req, res) => {
         // CSC sem revelar o código: só o ID, o tamanho e se ficou o texto de exemplo.
         const resumoCsc = (c) => (c.csc ? { id: c.id, tamanho: c.csc.length, exemplo: /COLE_AQUI/i.test(c.csc) } : null);
         saida.csc = { producao: resumoCsc(csc(1)), homologacao: process.env.CSC_HOM ? resumoCsc(csc(2)) : "não gravado (usa o de produção)" };
-        // NFS-e de Goiânia: qual forma de cabeçalho a prefeitura aceita (consulta de DPS, homologação; não emite nada).
-        // (O WSDL já foi conferido e guardado em 30/10/2026 — fiscal_config 'nfse_wsdl'.)
-        // Consulta de números de DPS liberados (só leitura) nos dois ambientes: mostra se a 3M está cadastrada.
-        saida.nfse = {};
-        for (const [nome, tp] of [["homologacao", 2], ["producao", 1]]) {
-          try { const d = await nfseDisponivel(tp, String(pedido.im || "6059023"));
-            saida.nfse[nome] = { dps: d.dps.slice(0, 5), erros: d.erros.map((e) => `${e.codigo} ${e.mensagem}`) };
-          } catch (e) { saida.nfse[nome] = { erro: e.message.slice(0, 200) }; }
-        }
         // Consulta de uma chave inexistente: só confere conexão e certificado.
         try {
           const r = await distribuicao(`<consChNFe><chNFe>${"0".repeat(44)}</chNFe></consChNFe>`);
@@ -887,11 +714,6 @@ const servidor = http.createServer(async (req, res) => {
       if (pedido.acao === "nfe_autorizar") return responder(res, 200, await autorizarGo(String(pedido.infNFe ?? "")));
       if (String(pedido.acao ?? "").startsWith("nfse_")) {
         const tpAmb = Number(pedido.tpAmb) === 1 ? 1 : 2;
-        if (pedido.acao === "nfse_disponivel") {
-          const im = String(pedido.im ?? "").replace(/\D/g, "");
-          if (!im || im.length > 15) return responder(res, 400, { erro: "inscrição municipal inválida" });
-          return responder(res, 200, await nfseDisponivel(tpAmb, im, pedido.municipio));
-        }
         if (pedido.acao === "nfse_nac_gerar") {
           const infDPS = String(pedido.infDPS ?? "");
           const prefixo = /^<infDPS Id="DPS(\d{7})2(\d{14})\d{20}">/.exec(infDPS);
@@ -910,26 +732,6 @@ const servidor = http.createServer(async (req, res) => {
           if (!["1", "2", "9"].includes(String(pedido.cMotivo))) return responder(res, 400, { erro: "motivo inválido" });
           if (String(pedido.xMotivo ?? "").trim().length < 15) return responder(res, 400, { erro: "motivo com menos de 15 letras" });
           return responder(res, 200, await nfseNacCancelar(tpAmb, chave, String(pedido.cMotivo), String(pedido.xMotivo).trim().slice(0, 255)));
-        }
-        if (pedido.acao === "nfse_gerar") {
-          const infDPS = String(pedido.infDPS ?? "");
-          // Só DPS do CNPJ do certificado: Id = DPS + município (7) + tipo 2 + CNPJ + série (5) + número (15).
-          const prefixo = /^<infDPS Id="DPS(\d{7})2(\d{14})\d{20}">/.exec(infDPS);
-          if (!prefixo || prefixo[2] !== cnpjAtual() || !infDPS.endsWith("</infDPS>") || infDPS.length > 60_000)
-            return responder(res, 400, { erro: "DPS inválida" });
-          return responder(res, 200, await nfseGerar(tpAmb, infDPS, !!pedido.validar, pedido.municipio));
-        }
-        if (pedido.acao === "nfse_links") {
-          const im = String(pedido.im ?? "").replace(/\D/g, ""), numero = String(pedido.numero ?? "").replace(/\D/g, "");
-          if (!im || !numero || numero.length > 15) return responder(res, 400, { erro: "número da NFS-e inválido" });
-          return responder(res, 200, await nfseLinks(tpAmb, im, numero, pedido.municipio));
-        }
-        if (pedido.acao === "nfse_cancelar") {
-          const chave = String(pedido.chave ?? "");
-          if (!/^[0-9]{9}[0-9A-Z]{12}[0-9]{29}$/.test(chave) || !chave.includes(cnpjAtual())) return responder(res, 400, { erro: "chave da NFS-e inválida" });
-          if (!["1", "2", "9"].includes(String(pedido.cMotivo))) return responder(res, 400, { erro: "motivo inválido" });
-          if (String(pedido.xMotivo ?? "").trim().length < 15) return responder(res, 400, { erro: "motivo com menos de 15 letras" });
-          return responder(res, 200, await nfseCancelar(tpAmb, chave, String(pedido.cMotivo), String(pedido.xMotivo).trim().slice(0, 255), pedido.municipio));
         }
         return responder(res, 400, { erro: "ação desconhecida" });
       }
@@ -958,4 +760,4 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) servidor.list
   console.log(`ponte fiscal no ar (região ${process.env.FLY_REGION ?? "local"}, ambiente ${AMBIENTE}, certificado da ponte: ${credPonte ? credPonte.titular : "nenhum"}, proteção p/ certificado da tela: ${!!process.env.CERT_KEK})`);
 });
 
-export { eventoCiencia, lerDocumento, assinar, infNFeSupl, NS_NFSE, VERSAO_NFSE, pedidoCancelamentoNfse, contexto, credDoPacote, prepararCertificado };
+export { eventoCiencia, lerDocumento, assinar, infNFeSupl, NS_NFSE, VERSAO_NFSE, contexto, credDoPacote, prepararCertificado };

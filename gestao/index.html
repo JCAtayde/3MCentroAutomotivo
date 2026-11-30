@@ -1868,7 +1868,7 @@ function renderOsDet(id){
   // Pagamentos (andamento/executado)
   if(['aguardando','andamento','liberado','executado'].includes(st)){ corpo+=renderPagamentosOS(o); }
 
-  // Notas fiscais: peças (NF-e/NFC-e) e serviço (NFS-e, quando a prefeitura liberar)
+  // Notas fiscais: peças (NF-e/NFC-e) e serviço (NFS-e, pelo Ambiente Nacional)
   const podeNota=['andamento','liberado','executado'].includes(st)&&(pode('valores')||ehAdmin());
   if(podeNota) corpo+=blocoNotasOS(o);
 
@@ -4157,7 +4157,7 @@ function desenharSimples(){
 
 /* ==================================================================
    NOTA FISCAL DA OS — peças em NF-e (empresa) ou NFC-e (consumidor),
-   serviço em NFS-e (aguardando liberação da prefeitura / NotaControl).
+   serviço em NFS-e (API do Ambiente Nacional).
 ================================================================== */
 const NFE_PAGAMENTOS=[['20','PIX'],['01','Dinheiro'],['03','Cartão de crédito'],['04','Cartão de débito'],['15','Boleto'],['18','Transferência bancária'],['99','Outros']];
 let emissaoCfg=null, emissaoCtx=null;
@@ -4226,7 +4226,7 @@ function linhaNfse(n){
   let erros=[]; try{ erros=JSON.parse(n.erros||'[]'); }catch(e){}
   return `<div class="row" style="display:block"><div class="main"><div class="t">NFS-e ${n.numero?('nº '+esc(n.numero)):('DPS '+esc(n.n_dps||''))} ${nfeStChip(n.status)} ${nfeAmbChip(n.tp_amb)}${n.iss_retido?' <span class="badge">ISS retido</span>':''}</div>
     <div class="s">Serviço · ${moneyFmt((Number(n.valor)||0)-(Number(n.desconto)||0))} · ${new Date(n.criado).toLocaleString('pt-BR')}${n.tomador_nome?(' · '+esc(n.tomador_nome)):''}</div>
-    ${n.status==='rejeitada'&&erros.length?`<div class="s" style="color:#E5675C">Prefeitura: ${erros.map(e=>esc(((e.codigo||'')+' '+(e.mensagem||'')).trim())).join(' · ')}</div>`:''}
+    ${n.status==='rejeitada'&&erros.length?`<div class="s" style="color:#E5675C">Receita: ${erros.map(e=>esc(((e.codigo||'')+' '+(e.mensagem||'')).trim())).join(' · ')}</div>`:''}
     ${n.status==='cancelada'?`<div class="s">Cancelada: ${esc(n.cancel_just||'')}</div>`:''}</div>
     ${n.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/nfse_danfse?id=${n.id}">📄 DANFSe / PDF</a><a class="btn sm ghost" href="${API_FISCAL}/nfse_xml?id=${n.id}">⬇️ XML</a>
       ${n.chave?`<button class="btn sm ghost" onclick='copiarTexto("${n.chave}","Chave da NFS-e copiada")'>Copiar chave</button>`:''}
@@ -4269,7 +4269,7 @@ function renderNotaServico(){
   const liq=Math.round((x.valor-x.desconto)*100)/100, aliq=Number(nfseCfg.aliquota)||2.01, iss=x.issRetido?Math.round(liq*aliq)/100:0;
   const endOk=t.cep.length===8&&t.cMun&&t.xLgr&&t.xBairro;
   openModal(`<h3>Nota de serviço (NFS-e)</h3>
-    <div class="note" style="white-space:normal">Ambiente: ${nfeAmbChip(nfseCfg.tpAmb)}${nfseCfg.tpAmb===2?' — teste na prefeitura, <b>sem valor fiscal</b>.':''} Só a <b>mão de obra</b> desta OS; as peças vão na nota de produto.</div>
+    <div class="note" style="white-space:normal">Ambiente: ${nfeAmbChip(nfseCfg.tpAmb)}${nfseCfg.tpAmb===2?' — teste da Receita, <b>sem valor fiscal</b>.':''} Só a <b>mão de obra</b> desta OS; as peças vão na nota de produto.</div>
     ${x.ja.length?`<div class="note" style="white-space:normal;color:#E8B23A">Esta OS já tem ${x.ja.length} nota de serviço autorizada. Emita outra só se for mesmo necessário.</div>`:''}
     <div class="section-label">Cliente (tomador)</div>
     <div class="grid2"><div class="field"><label>CPF ou CNPJ (vazio = consumidor sem identificação)</label><input inputmode="numeric" value="${esc(t.doc)}" oninput="nfseCtx.tomador.doc=this.value" onchange="renderNotaServico()"></div>
@@ -4377,7 +4377,7 @@ function renderEmissaoNota(){
           ${r?`<div class="s" style="margin-top:4px">→ CFOP ${esc(r.cfop)} · CSOSN ${esc(r.csosn)} · PIS/Cofins ${esc(r.pis_cst)}</div>`:''}</div>`}</div>`; }).join('')}</div>
     <div class="field" style="margin-top:10px"><label>Forma de pagamento</label><select onchange="emissaoCtx.pagamento=this.value">${NFE_PAGAMENTOS.map(([c,n])=>`<option value="${c}" ${ctx.pagamento===c?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="os-total" style="margin-top:6px"><span class="l"><b>Total da nota (só peças)</b></span><span class="v"><b>${moneyFmt(tot)}</b></span></div>
-    <div class="note" style="white-space:normal;font-size:12px">A mão de obra não entra nesta nota: ela vai na nota de serviço (prefeitura).</div>
+    <div class="note" style="white-space:normal;font-size:12px">A mão de obra não entra nesta nota: ela vai na nota de serviço.</div>
     ${pendentes.length?`<div class="note" style="white-space:normal;color:#E8B23A">Faltam NCM e regra em ${pendentes.length} peça(s).</div>`:''}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="emOk" ${pendentes.length||!proximo?'disabled':''} onclick="confirmarEmissaoNota()">${cfg.tpAmb===2?'Emitir nota de teste':'Emitir nota fiscal'}</button>
     <button class="btn" onclick='closeModal()'>Cancelar</button></div>`);
@@ -4456,7 +4456,7 @@ async function desenharEmpresaCfg(){
     <div class="grid2">${campo('cMun','Código IBGE do município','inputmode="numeric"')}<div></div></div>
     <div class="section-label">Nota de serviço (NFS-e)</div>
     <div class="grid2">${campo('cTribNac','Código de tributação nacional (ex.: 140101)','inputmode="numeric"')}${campo('cTribMun','Código de tributação municipal','inputmode="numeric"')}</div>
-    <div class="grid2">${campo('cNBS','Código NBS (ex.: 120013110)','inputmode="numeric"')}${campo('municipioWs','Município no webservice ISS.net (ex.: goiania)')}</div>
+    <div class="grid2">${campo('cNBS','Código NBS (ex.: 120013110)','inputmode="numeric"')}</div>
     <div class="grid2">${sel('opSimpNac','Situação no Simples Nacional',[['3','ME / EPP'],['2','MEI'],['1','Não optante']])}${sel('regApTribSN','Apuração no Simples',[['1','Federais e municipal pelo SN'],['2','Federais pelo SN, ISS por fora'],['3','Federais e municipal por fora']])}</div>
     <div class="grid2">${sel('regEspTrib','Regime especial do ISS',[['0','Nenhum'],['1','Ato cooperado'],['2','Estimativa'],['3','Microempresa municipal'],['4','Notário ou registrador'],['5','Profissional autônomo'],['6','Sociedade de profissionais'],['9','Outros']])}<div></div></div>
     <div class="grid2"><div class="field"><label>Alíquota do ISS quando retido (%)</label><input id="emp_aliquota" inputmode="decimal" value="${String(n.aliquota).replace('.',',')}" ${dis}></div>
@@ -4464,7 +4464,7 @@ async function desenharEmpresaCfg(){
     <div class="section-label">Texto da nota de peças</div>
     <div class="field"><label>Informação complementar (Simples Nacional)</label><textarea id="emp_textoSimples" rows="2" ${dis}>${esc(e.textoSimples||'')}</textarea></div>
     ${ed?'<div class="form-actions"><button class="btn gold" onclick="salvarEmpresaCfg()">Salvar dados da empresa</button></div>':''}
-    <div class="note" style="white-space:normal;font-size:12px;color:var(--muted);margin-top:12px">Fora desta tela: o <b>CSC</b> da NFC-e fica guardado na ponte fiscal, e a ponte hoje se comunica com a <b>SEFAZ de Goiás</b> e com a nota de serviço do <b>ISS.net/NotaControl</b>. Outro estado ou outro sistema de prefeitura precisa de ajuste na ponte.</div>`;
+    <div class="note" style="white-space:normal;font-size:12px;color:var(--muted);margin-top:12px">Fora desta tela: o <b>CSC</b> da NFC-e fica guardado na ponte fiscal, e a ponte hoje se comunica com a <b>SEFAZ de Goiás</b> (peças) e com o <b>Ambiente Nacional da NFS-e</b> (serviço, vale para qualquer município). Outro estado precisa de ajuste na ponte.</div>`;
   desenharCertificado();
 }
 /* ---- Certificado digital: enviado pela tela (fica criptografado; só a ponte abre) ---- */
@@ -4508,7 +4508,7 @@ async function empresaBuscarCep(){ const cep=normDoc(val('emp_cep')); if(cep.len
     const p=(k,v)=>{ const i=document.getElementById('emp_'+k); if(i&&v) i.value=v; };
     p('cMun',j.ibge); p('xMun',j.localidade); p('uf',j.uf); if(!val('emp_xLgr')) p('xLgr',j.logradouro); if(!val('emp_xBairro')) p('xBairro',j.bairro); toast('Cidade preenchida ✓'); }catch(e){ toast('Não foi possível consultar o CEP'); } }
 async function salvarEmpresaCfg(){
-  const ks=['razao','fantasia','cnpj','ie','im','crt','fone','email','xLgr','nro','xCpl','xBairro','cep','xMun','uf','cMun','cTribNac','cTribMun','cNBS','municipioWs','opSimpNac','regApTribSN','regEspTrib','textoSimples'];
+  const ks=['razao','fantasia','cnpj','ie','im','crt','fone','email','xLgr','nro','xCpl','xBairro','cep','xMun','uf','cMun','cTribNac','cTribMun','cNBS','opSimpNac','regApTribSN','regEspTrib','textoSimples'];
   const b={}; ks.forEach(k=>{ b[k]=val('emp_'+k); });
   const num=v=>{ const t=String(v||'').trim(); return Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t); };
   try{ empresaCfg=await fiscalPost('empresa',b);
@@ -4530,7 +4530,7 @@ async function desenharNfseCfg(){
   try{ const r=await fetch(API_FISCAL+'/nfse_config'); nfseCfg=await r.json(); if(nfseCfg.error) throw new Error(nfseCfg.error); }catch(e){ el.innerHTML='<div class="note">Erro: '+esc(e.message)+'</div>'; return; }
   const c=nfseCfg;
   el.innerHTML=`<div class="note" style="white-space:normal">Ambiente: ${nfeAmbChip(c.tpAmb)} — separado da nota de peças.<br>
-    ${c.tpAmb===2?'As notas de serviço vão para a prefeitura de <b>homologação</b> (teste, sem valor fiscal).':'As notas de serviço são <b>notas fiscais de verdade</b>.'}
+    ${c.tpAmb===2?'As notas de serviço vão para o ambiente de <b>teste da Receita</b> (sem valor fiscal).':'As notas de serviço são <b>notas fiscais de verdade</b>.'}
     ISS retido: ${Number(c.aliquota).toFixed(2).replace('.',',')}% · tributos aproximados (Simples): ${Number(c.pTotTribSN).toFixed(2).replace('.',',')}%.
     ${ehAdmin()?`<div style="margin-top:8px"><button class="btn sm" onclick="trocarAmbienteNfse(${c.tpAmb===2?1:2})">${c.tpAmb===2?'Passar nota de serviço para produção':'Voltar nota de serviço para homologação'}</button></div>`:''}</div>`;
 }

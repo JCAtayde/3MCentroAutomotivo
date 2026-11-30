@@ -20,7 +20,6 @@ export const EMPRESA_PADRAO = {
   opSimpNac: '3',                 // 1 não optante · 2 MEI · 3 ME/EPP
   regApTribSN: '1',               // 1 federais e municipal pelo SN · 2 ISS por fora · 3 tudo por fora
   regEspTrib: '0',                // 0 nenhum
-  municipioWs: 'goiania',         // trecho do endereço do webservice ISS.net/NotaControl do município
 };
 
 // Código IBGE de cada UF (início da chave da NF-e).
@@ -48,7 +47,6 @@ export async function salvarEmpresa(DB, b) {
     xLgr: (v) => txt(v, 60), nro: (v) => txt(v, 60), xCpl: (v) => txt(v, 60), xBairro: (v) => txt(v, 60),
     cMun: so, xMun: (v) => txt(v, 60), uf: (v) => txt(v, 2).toUpperCase(), cep: so, fone: so, email: (v) => txt(v, 60),
     textoSimples: (v) => txt(v, 500), cTribNac: so, cTribMun: so, cNBS: so, opSimpNac: so, regApTribSN: so, regEspTrib: so,
-    municipioWs: (v) => txt(v, 40).toLowerCase(),
   };
   for (const [k, limpa] of Object.entries(campos)) if (b[k] !== undefined) n[k] = limpa(b[k]);
   const erro = (m) => { throw new Error(m); };
@@ -62,7 +60,6 @@ export async function salvarEmpresa(DB, b) {
   if (n.cTribNac && n.cTribNac.length !== 6) erro('Código de tributação nacional precisa ter 6 números (ex.: 140101).');
   if (n.cNBS && n.cNBS.length !== 9) erro('Código NBS precisa ter 9 números (ex.: 120013110).');
   if (!['1', '2', '3'].includes(n.opSimpNac)) erro('Situação no Simples inválida.');
-  if (n.municipioWs && !/^[a-z]{3,40}$/.test(n.municipioWs)) erro('Município do webservice: só letras minúsculas, sem acento (ex.: goiania).');
   const guardar = {}; for (const k of Object.keys(EMPRESA_PADRAO)) guardar[k] = n[k];
   await DB.prepare("INSERT INTO fiscal_config (chave,valor) VALUES ('empresa',?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor")
     .bind(JSON.stringify(guardar)).run();

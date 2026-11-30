@@ -1,13 +1,12 @@
 /**
- * NFS-e (mão de obra das OS) — NotaControl / ISS.net, padrão nacional, leiaute 1.00 (feita e testada em Goiânia).
+ * NFS-e (mão de obra das OS) pela API do Ambiente Nacional (Sefin Nacional), padrão nacional, leiaute 1.00.
  *
- * O sistema monta a <infDPS>; a ponte fiscal (ponte-fiscal/server.mjs) assina com o certificado
- * da 3M e fala com a prefeitura. Os dados fixos vêm da NFS-e nº 25 da 3M (23/10/2026), aceita
- * pela prefeitura: IM 6059023, serviço 14.01.01 / municipal 000, NBS 1.2001.31.10, Simples
- * Nacional ME/EPP com apuração pelo SN, sem o grupo IBS/CBS.
+ * O sistema monta a <infDPS>; a ponte fiscal (ponte-fiscal/server.mjs, ações nfse_nac_*) assina com o
+ * certificado e envia à Receita. Os códigos do serviço vêm de Fiscal → Empresa (padrão: os da 3M —
+ * serviço 14.01.01, NBS 1.2001.31.10, Simples Nacional ME/EPP com apuração pelo SN, sem IBS/CBS).
  *
- * Desde a competência 11/2026 Goiânia recusa o Simples Nacional pelo webservice municipal (EM110):
- * a emissão vai pela API do Ambiente Nacional (Sefin Nacional), pela ponte (nfse_nac_*).
+ * Até a competência 10/2026 a 3M emitia pelo webservice da prefeitura de Goiânia (NotaControl/ISS.net);
+ * desde 11/2026 a prefeitura recusa o Simples por ali (EM110) e esse caminho foi retirado do sistema.
  * Nela a série e o número da DPS são do emitente: série própria do sistema (nfse_serie_nac,
  * padrão 900, para não cruzar com o portal da prefeitura nem o Emissor Nacional) e um contador
  * por ambiente (nfse_prox_1 / nfse_prox_2), reservado antes de enviar — número de DPS recusada
@@ -180,11 +179,12 @@ export async function cancelarNfse(DB, ponte, b) {
   const cMotivo = ['1', '2', '9'].includes(String(b.cMotivo)) ? String(b.cMotivo) : '9';
   const emp = await carregarEmpresa(DB);
   let nac = false; try { nac = !!JSON.parse(n.dados || '{}').nacional; } catch (e) { nac = false; }
-  const r = nac ? await ponte({ acao: 'nfse_nac_cancelar', tpAmb: n.tp_amb, chave: n.chave, cMotivo, xMotivo })
-    : await ponte({ acao: 'nfse_cancelar', tpAmb: n.tp_amb, chave: n.chave, cMotivo, xMotivo, municipio: emp.municipioWs });
+  // Nenhuma nota autorizada saiu pelo webservice antigo da prefeitura; se um dia aparecer, cancela no portal dela.
+  if (!nac) throw new Error('Esta nota não saiu pelo Ambiente Nacional: cancele no portal da prefeitura.');
+  const r = await ponte({ acao: 'nfse_nac_cancelar', tpAmb: n.tp_amb, chave: n.chave, cMotivo, xMotivo });
   if (!r.cancelada) {
     await guardarResposta(DB, 'cancelar', r);
-    throw new Error((nac ? 'Receita: ' : 'Prefeitura: ') + (textoErros(r.erros) || 'cancelamento não confirmado.'));
+    throw new Error('Receita: ' + (textoErros(r.erros) || 'cancelamento não confirmado.'));
   }
   await DB.prepare("UPDATE nfse_saida SET status='cancelada', cancel_xml=?, cancel_just=?, atualizado=? WHERE id=?")
     .bind(r.xml || null, xMotivo, Date.now(), n.id).run();
@@ -196,16 +196,10 @@ export async function cancelarNfse(DB, ponte, b) {
 const linksValidos = (l) => (l && (l.autenticidade || l.visualizar || l.nacional)
   ? { autenticidade: l.autenticidade || null, visualizar: l.visualizar || null, nacional: l.nacional || null } : null);
 
-/** Links da nota (QR Code): usa os guardados; se não houver, pergunta à prefeitura e guarda. */
+/** Links da nota (QR Code) guardados com ela. A nota nacional não traz: o DANFSe usa a consulta pública pela chave. */
 export async function linksNfse(DB, ponte, n) {
   let dados = {}; try { dados = JSON.parse(n.dados || '{}'); } catch (e) { dados = {}; }
-  if (dados.links || dados.nacional || !n.numero || n.status === 'rejeitada') return dados.links || null;
-  try {
-    const emp = await carregarEmpresa(DB);
-    const l = linksValidos(await ponte({ acao: 'nfse_links', tpAmb: n.tp_amb, im: emp.im, numero: n.numero, municipio: emp.municipioWs }));
-    if (l) { dados.links = l; await DB.prepare('UPDATE nfse_saida SET dados=? WHERE id=?').bind(JSON.stringify(dados), n.id).run(); }
-    return l;
-  } catch (e) { return null; }
+  return linksValidos(dados.links);
 }
 
 const TRIB_ISSQN = { 1: 'Operação tributável', 2: 'Imunidade', 3: 'Exportação de serviço', 4: 'Não incidência' };

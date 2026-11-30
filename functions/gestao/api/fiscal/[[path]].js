@@ -43,7 +43,7 @@
  *   POST devolver            { chave, itens:[{item_id, qtde, cfop?}], motivo } → NF-e de devolução (finalidade 4) ao fornecedor;
  *                            em produção os itens devolvidos saem do saldo da nota (volta se a devolução for cancelada)
  *
- * Nota de serviço (NFS-e de Goiânia, mão de obra) — functions/_lib/nfse.js:
+ * Nota de serviço (NFS-e pela API do Ambiente Nacional, mão de obra) — functions/_lib/nfse.js:
  *   GET  nfse_config           ambiente (homologação por padrão), alíquota e % do Simples
  *   POST nfse_config           { tpAmb?, aliquota?, pTotTribSN? } — só o administrador
  *   POST nfse_emitir           { ordem_id, os, tomador, descricao, valor, desconto, iss_retido, validar? }
@@ -1314,14 +1314,7 @@ export async function onRequest(context) {
 
     if (request.method === 'POST' && acao === 'sincronizar') return jsonResp(await sincronizar(DB, env));
     if (request.method === 'POST' && acao === 'diagnostico') {
-      const d = await ponte(env, { diagnostico: true });
-      // WSDL da NFS-e (público para quem tem certificado): guardado para consulta, fora da resposta.
-      const wsdl = d.nfse && d.nfse.homologacao && d.nfse.homologacao.wsdl;
-      if (wsdl) {
-        await DB.prepare("INSERT INTO fiscal_config (chave,valor) VALUES ('nfse_wsdl',?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor").bind(wsdl).run();
-        delete d.nfse.homologacao.wsdl;
-      }
-      return jsonResp(d);
+      return jsonResp(await ponte(env, { diagnostico: true }));
     }
 
     if (request.method === 'GET' && acao === 'estoque') return jsonResp({ pecas: await estoque(DB) });
