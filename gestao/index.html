@@ -5348,7 +5348,7 @@ async function salvarMecanico(id){ const nome=tc(val('mNome').trim()); if(!nome)
     let u=(state.usuarios||[]).find(x=>x.mecanico_id===mecId);
     const outro=usuarioPorLogin(login);
     if(outro && (!u || outro.id!==u.id)){ toast('Esse login já existe'); return; }
-    if(senha && senha.length<4){ toast('A senha precisa ter pelo menos 4 caracteres'); return; }
+    if(senha){ const ruim=problemaSenha(senha,{login,nome}); if(ruim){ toast(ruim); return; } }
     if(u){ u.login=login; u.nome=nome; u.perfil=perfil; u.papel=(perfil==='admin'?'admin':'operador'); u.modo_mec=((pf&&pf.flags.modo_mec)?'1':'0'); u.status='ativo'; u.atualizado=Date.now(); }
     else { if(!senha){ toast('Defina a senha do novo acesso'); return; }
       u={id:uid(),nome,login,email:'',status:'ativo',papel:(perfil==='admin'?'admin':'operador'),perfil,perms:permsPadrao(),reset:'',mecanico_id:mecId,modo_mec:((pf&&pf.flags.modo_mec)?'1':'0'),criado:Date.now()};
@@ -5500,16 +5500,42 @@ async function definirSenhaServidor(usuarioId,nova){
   const {r,d}=await authPost('senha',{usuario_id:usuarioId,nova});
   if(!r.ok) throw new Error(d.error||('http '+r.status));
 }
+/* Regra de senha: a mesma de functions/_lib/senha.js (o teste confere que são iguais). */
+const OBVIAS = ['12345678', '123456789', '1234567890', '87654321', '11223344', '12341234', 'senha123', 'senha1234', 'senhasenha',
+  'password', 'password1', 'qwerty123', 'qwertyui', 'abc12345', 'abcd1234', 'oficina1', 'oficina123', 'mudar123', 'trocar123', 'admin123', 'teste123'];
+
+/** Devolve o motivo de a senha não servir, ou '' se serve. ctx: { login, nome } de quem vai usar. */
+function problemaSenha(senha, ctx = {}) {
+  const s = String(senha || '');
+  if (s.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.';
+  const b = s.toLowerCase();
+  if (/^(.)\1+$/.test(b)) return 'A senha não pode ser um caractere repetido.';
+  if (OBVIAS.includes(b)) return 'Essa senha é fácil de adivinhar. Escolha outra.';
+  if (/^\d+$/.test(b)) {
+    const asc = '01234567890123456789', desc = '98765432109876543210';
+    if (asc.includes(b) || desc.includes(b)) return 'A senha não pode ser uma sequência de números.';
+  }
+  const login = String(ctx.login || '').toLowerCase().trim();
+  const nome = String(ctx.nome || '').toLowerCase().trim().split(/\s+/)[0] || '';
+  for (const p of [login, nome]) {
+    if (p.length >= 3 && (b === p || b.replace(/[\d\W_]+$/, '') === p)) return 'A senha não pode ser o seu login ou nome (nem com números no fim).';
+  }
+  return '';
+}
+/* Entrou com senha que não passaria na regra de hoje: sugere trocar (não obriga). */
+function sugerirTrocarSenha(){ if(document.getElementById('overlay').classList.contains('open')) return;
+  openModal(`<h3>🔑 Sua senha está fraca</h3><p class="sub">Ela é curta ou fácil de adivinhar. Para proteger o caixa e os dados dos clientes, troque por uma de pelo menos 8 caracteres, que não seja o seu nome nem uma sequência como 12345678.</p>
+    <div class="form-actions"><button class="btn gold" onclick="trocarMinhaSenha()">Trocar agora</button><button class="btn ghost" onclick="closeModal()">Depois</button></div>`); }
 function trocarMinhaSenha(){
   openModal(`<h3>Trocar minha senha</h3>
     <div class="field"><label>Senha atual</label><input id="tsAtual" type="password" autocomplete="current-password"></div>
-    <div class="field"><label>Nova senha</label><input id="tsNova" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Nova senha <span style="color:var(--muted);font-weight:400">(mínimo 8, sem o seu nome nem sequência)</span></label><input id="tsNova" type="password" autocomplete="new-password"></div>
     <div class="field"><label>Repita a nova senha</label><input id="tsNova2" type="password" autocomplete="new-password"></div>
     <div class="form-actions"><button class="btn gold" onclick="salvarMinhaSenha()">Salvar</button><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>`);
 }
 async function salvarMinhaSenha(){
   const atual=val('tsAtual'), nova=val('tsNova');
-  if(nova.length<4){ toast('A nova senha precisa ter pelo menos 4 caracteres'); return; }
+  { const ruim=problemaSenha(nova,usuarioAtual||{}); if(ruim){ toast(ruim); return; } }
   if(nova!==val('tsNova2')){ toast('As duas senhas não conferem'); return; }
   const {r,d}=await authPost('senha',{atual,nova});
   if(!r.ok){ toast(d.error||'Não foi possível trocar a senha'); return; }
@@ -5591,7 +5617,7 @@ function mostrarCadastro(){
     <div class="field"><label>Seu nome</label><input id="regNome" placeholder="Nome completo"></div>
     <div class="field"><label>Usuário (login)</label><input id="regLogin" placeholder="ex: joao"></div>
     <div class="field"><label>E-mail</label><input id="regEmail" placeholder="voce@email.com"></div>
-    <div class="field"><label>Senha</label><div class="pass-wrap"><input id="regSenha" type="password" placeholder="crie uma senha"><button type="button" class="pass-eye" onclick="toggleSenha('regSenha',this)" aria-label="Ver senha">👁️</button></div></div>
+    <div class="field"><label>Senha</label><div class="pass-wrap"><input id="regSenha" type="password" placeholder="crie uma senha (mínimo 8)"><button type="button" class="pass-eye" onclick="toggleSenha('regSenha',this)" aria-label="Ver senha">👁️</button></div></div>
     <div class="auth-msg" id="regauthMsg"></div>
     <button class="btn gold" onclick="fazerCadastro()">Cadastrar</button>
     <div class="auth-alt">Já tem acesso? <a onclick="mostrarLogin()">Entrar</a></div>
@@ -5621,11 +5647,13 @@ async function fazerLogin(){
     if(d.espera){ mostrarEspera(d.usuario); return; }
     if(!r.ok||!d.ok){ authMsg(d.error||'Não foi possível entrar'); return; }
     await entrouNoServidor(d.usuario);
+    if(d.usuario&&d.usuario.trocar_senha) setTimeout(sugerirTrocarSenha,1200);
   }catch(e){ authMsg('Sem conexão com o servidor. Tente de novo.'); }
 }
 async function fazerCadastro(){
   const nome=val('regNome').trim(), login=val('regLogin').trim(), senha=val('regSenha');
   if(!nome||!login||!senha){ authMsg('Preencha nome, login e senha','reg'); return; }
+  { const ruim=problemaSenha(senha,{login,nome}); if(ruim){ authMsg(ruim,'reg'); return; } }
   try{
     const {r,d}=await authPost('cadastro',{nome,login,email:val('regEmail').trim(),senha});
     if(d.espera){ mostrarEspera(d.usuario); return; }
@@ -5655,7 +5683,7 @@ function renderUsuariosAdmin(){
     const eu=usuarioAtual&&u.id===usuarioAtual.id;
     const pid=u.papel==='admin'?'admin':(u.perfil||perfilPadraoLegado(u)); const pp=getPerfil(pid);
     const perfBadge=pp?`<span class="badge" style="border-color:var(--gold);color:var(--gold)">${pp.icone||''} ${esc(pp.nome)}</span>`:'';
-    return `<div class="row" style="flex-wrap:wrap; gap:8px"><div class="main"><div class="t">${esc(u.nome)} ${badge(u.status)} ${perfBadge}${u.mecanico_id?' <span class="badge" style="border-color:#48B98A;color:#48B98A">mecânico</span>':''}${u.reset?' <span class="badge st-pendente">pediu senha</span>':''}</div>
+    return `<div class="row" style="flex-wrap:wrap; gap:8px"><div class="main"><div class="t">${esc(u.nome)} ${badge(u.status)} ${perfBadge}${u.mecanico_id?' <span class="badge" style="border-color:#48B98A;color:#48B98A">mecânico</span>':''}${u.reset?' <span class="badge st-pendente">pediu senha</span>':''}${Number(u.senha_fraca)===1?' <span class="badge st-pendente" title="Entrou com senha curta ou fácil; o sistema sugere trocar">senha fraca</span>':''}</div>
       <div class="s">login: ${esc(u.login||'—')}${u.email?(' · '+esc(u.email)):''}${eu?' · (você)':''}</div></div>
       <div class="acts">
         <button class="switch ${u.status==='ativo'?'on':''}" title="${u.status==='ativo'?'Inativar':'Ativar'}" ${eu?'disabled style="opacity:.4"':''} onclick='adminToggle("${u.id}")'></button>
@@ -5698,7 +5726,7 @@ async function salvarNovoUsuario(){
   const nome=val('nuNome').trim(), login=val('nuLogin').trim(), senha=val('nuSenha');
   if(!nome||!login||!senha){ toast('Preencha nome, login e senha'); return; }
   if(usuarioPorLogin(login)){ toast('Esse login já existe'); return; }
-  if(senha.length<4){ toast('A senha precisa ter pelo menos 4 caracteres'); return; }
+  { const ruim=problemaSenha(senha,{login,nome}); if(ruim){ toast(ruim); return; } }
   const mecId=val('nuMec')||''; const novoId=uid();
   const perfil=val('nuPerfil')||'atendente'; const pf=getPerfil(perfil);
   state.usuarios.push({id:novoId,nome,login,email:val('nuEmail').trim(),status:'ativo',papel:(perfil==='admin'?'admin':'operador'),perfil,perms:permsPadrao(),reset:'',mecanico_id:mecId,modo_mec:((pf&&pf.flags.modo_mec)?'1':'0'),criado:Date.now()});
@@ -5731,7 +5759,7 @@ function salvarVincMec(id){ const u=getUsuario(id); if(!u) return; const mid=val
 async function adminRedefinirSenha(id){
   const u=getUsuario(id); if(!u) return;
   const nova=prompt('Nova senha para '+u.nome+':'); if(nova==null||!nova.trim()) return;
-  if(nova.trim().length<4){ toast('A senha precisa ter pelo menos 4 caracteres'); return; }
+  { const ruim=problemaSenha(nova.trim(),u); if(ruim){ alert(ruim); return; } }
   try{ await definirSenhaServidor(id,nova.trim()); u.reset=''; renderUsuariosAdmin(); toast('Senha redefinida'); }
   catch(e){ alert('Não foi possível redefinir: '+e.message); }
 }

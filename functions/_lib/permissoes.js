@@ -83,7 +83,7 @@ const CONFIG_OCULTA_MECANICO = ['metas_json'];
 export function filtrarEstado(dados, perm, usuarioId) {
   if (perm.admin || !perm.semDados) {
     // Usuários: só o administrador vê e-mail e pedidos de senha dos outros.
-    if (!perm.admin) dados.usuarios = (dados.usuarios || []).map(u => (u.id === usuarioId ? u : { ...u, email: '', reset: '' }));
+    if (!perm.admin) dados.usuarios = (dados.usuarios || []).map(u => (u.id === usuarioId ? u : { ...u, email: '', reset: '', senha_fraca: null }));
     return dados;
   }
   const mid = perm.mecanicoId;

@@ -48,7 +48,10 @@ export async function garantirTabelasAuth(DB) {
     DB.prepare('CREATE TABLE IF NOT EXISTS auth_gestao (chave TEXT PRIMARY KEY, valor TEXT)'),
     DB.prepare('CREATE TABLE IF NOT EXISTS auth_tentativas (chave TEXT PRIMARY KEY, falhas INTEGER, desde INTEGER)'),
   ]);
+  // Marca de senha que não passaria na regra de hoje (functions/_lib/senha.js); o administrador vê.
+  if (!colunaSenhaFraca) { try { await DB.prepare('ALTER TABLE usuarios ADD COLUMN senha_fraca INTEGER').run(); } catch (e) { /* já existe */ } colunaSenhaFraca = true; }
 }
+let colunaSenhaFraca = false;
 
 async function segredo(DB) {
   const r = await DB.prepare("SELECT valor FROM auth_gestao WHERE chave='sessao'").first();
