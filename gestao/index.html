@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/gestao/app.css?v=38ff3efe">
+<link rel="stylesheet" href="/gestao/app.css?v=5f6117f7">
 </head>
 <body>
 
@@ -99,13 +99,13 @@
     </div>
 
     <div class="cfg-panel" data-cfg="backup" style="display:none">
-      <div class="panel"><p style="color:var(--muted); font-size:13px; margin:0 0 12px">Cópia de segurança de todos os dados.</p>
+      <div class="panel"><p style="color:var(--muted); font-size:var(--fs-base); margin:0 0 12px">Cópia de segurança de todos os dados.</p>
         <div class="form-actions">
           <button class="btn" onclick="exportar()">Exportar backup</button>
           <button class="btn" onclick="document.getElementById('imp').click()">Importar backup</button>
           <input type="file" id="imp" accept="application/json" style="display:none" onchange="importar(event)">
           <button class="btn danger" onclick="limparTudo()">Apagar tudo</button></div></div>
-      <div class="panel" style="margin-top:12px"><p style="color:var(--muted); font-size:13px; margin:0 0 10px">Padronizar maiúsculas dos cadastros já existentes (nomes, endereços, peças, modelos). Faça um <b>Exportar backup</b> antes, por segurança.</p>
+      <div class="panel" style="margin-top:12px"><p style="color:var(--muted); font-size:var(--fs-base); margin:0 0 10px">Padronizar maiúsculas dos cadastros já existentes (nomes, endereços, peças, modelos). Faça um <b>Exportar backup</b> antes, por segurança.</p>
         <div class="form-actions"><button class="btn gold" onclick="padronizarMaiusculas()">✨ Padronizar cadastros existentes</button></div></div>
     </div>
   </section>
@@ -212,6 +212,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="/gestao/contas.js?v=69479f3d"></script>
-<script src="/gestao/app.js?v=f4af25e0"></script>
+<script src="/gestao/app.js?v=1c44f20b"></script>
 </body>
 </html>

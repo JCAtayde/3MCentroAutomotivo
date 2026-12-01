@@ -68,3 +68,20 @@ test('Gestão: a página aponta para a versão atual de app.css, contas.js e app
   const html = fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8');
   assert.equal(paginaAtualizada(html), html, 'Rode: node scripts/versao-gestao.mjs  (e grave o gestao/index.html)');
 });
+
+test('Gestão: tamanhos de letra seguem a escala (--fs-*); px solto só em números de destaque (25 px ou mais) e nos impressos', () => {
+  const soltos = [];
+  const conferir = (nome, texto, fora = () => false) => texto.split('\n').forEach((l, i) => {
+    if (fora(i)) return;
+    for (const m of l.matchAll(/font-size\s*:\s*([0-9.]+)px/g)) if (Number(m[1]) < 25) soltos.push(`${nome}:${i + 1} font-size:${m[1]}px`);
+  });
+  const css = fs.readFileSync(path.join(RAIZ, 'gestao', 'app.css'), 'utf8');
+  const lc = css.split('\n'); const r0 = lc.findIndex(l => l.trim().startsWith(':root{')); let r1 = r0; while (r1 >= 0 && !lc[r1].includes('}')) r1++;
+  conferir('app.css', css, (i) => i >= r0 && i <= r1);
+  conferir('index.html', fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8'));
+  const js = fs.readFileSync(path.join(RAIZ, 'gestao', 'app.js'), 'utf8'); const lj = js.split('\n');
+  const ini = (p) => lj.findIndex(l => l.startsWith(p)); const fim = (i) => { let j = i + 1; while (j < lj.length && !/^(async )?function /.test(lj[j])) j++; return j; };
+  const f0 = ini('const FICHA_CSS=`'), f1 = fim(ini('function fichaHTML(')), c0 = ini('function imprimirCaixaHTML('), c1 = fim(c0);
+  conferir('app.js', js, (i) => (i >= f0 && i < f1) || (i >= c0 && i < c1)); // ficha e caixa impressos abrem fora do sistema
+  assert.deepEqual(soltos, [], 'Use var(--fs-xs|sm|base|md|lg|xl|2xl|3xl) em vez de px');
+});

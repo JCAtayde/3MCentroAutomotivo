@@ -119,7 +119,7 @@ function mostrarUpdate(){ if(document.getElementById('updBanner')||window.__updD
   b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:var(--gold);color:#1a1200;padding:14px 46px 14px 16px;text-align:center;font-weight:800;cursor:pointer;box-shadow:0 -4px 16px rgba(0,0,0,.4)';
   b.textContent='🔄 Nova versão disponível — toque para atualizar';
   b.onclick=function(){ atualizarApp(); };
-  const x=document.createElement('div'); x.textContent='✕'; x.style.cssText='position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:18px;color:#1a1200;cursor:pointer';
+  const x=document.createElement('div'); x.textContent='✕'; x.style.cssText='position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:var(--fs-2xl);color:#1a1200;cursor:pointer';
   x.onclick=function(ev){ ev.stopPropagation(); window.__updDismiss=true; b.remove(); };
   b.appendChild(x); document.body.appendChild(b); }
 const CACHE_KEY='oficina_cache_d1';
@@ -528,7 +528,7 @@ function renderPainelTopo(){
       <div class="quick" onclick='renderServicos({filtro:"retornos"});goTab("servicos")'><div class="ic">🔁</div><div class="qt">Retornos</div><div class="qs">Garantias</div></div>
       ${podeFin?`<div class="quick" onclick='goTab("financeiro")'><div class="ic">💰</div><div class="qt">Financeiro</div><div class="qs">Caixa do mês</div></div>`:`<div class="quick" onclick='goTab("clientes")'><div class="ic">👤</div><div class="qt">Clientes</div><div class="qs">Buscar e cadastrar</div></div>`}
     </div>
-    ${feitos.length?`<div class="section-label" style="display:flex;justify-content:space-between;align-items:center"><span>Feitos recentemente</span><span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted);font-size:11px;cursor:pointer" onclick='goTab("servicos")'>ver todos ›</span></div>${recent}`:''}`;
+    ${feitos.length?`<div class="section-label" style="display:flex;justify-content:space-between;align-items:center"><span>Feitos recentemente</span><span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted);font-size:var(--fs-xs);cursor:pointer" onclick='goTab("servicos")'>ver todos ›</span></div>${recent}`:''}`;
 }
 /* ---- Painel do dia: os números de hoje (a tela abaixo só desenha o que esta conta devolve) ---- */
 function resumoDoDia(hojeISO){
@@ -751,7 +751,7 @@ function ehSumido(c){ return c && c.lead==='sumido'; }
 function ehImportado(c){ return c && (c.obs||'').startsWith('Importado do sistema antigo'); }
 function abrirImportarClientes(){ if(!ehAdmin()&&!pode('importar')){ toast('Sem permissão'); return; }
   openModal(`<h3>Importar clientes</h3><p class="sub">Selecione o arquivo <b>.json</b> enviado pelo suporte. Os clientes entram marcados como <b>sumidos</b>.</p>
-    <input type="file" id="impFile" accept=".json,application/json" style="width:100%;padding:11px;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;color:var(--txt);font-size:13px">
+    <input type="file" id="impFile" accept=".json,application/json" style="width:100%;padding:11px;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;color:var(--txt);font-size:var(--fs-base)">
     <div class="hint">Clientes com o mesmo CPF/CNPJ já cadastrado são ignorados (não duplica).</div>
     <div class="form-actions"><button class="btn gold" onclick="processarImportClientes()">Importar</button><button class="btn ghost" onclick="descartarModal()">Cancelar</button></div>`);
 }
@@ -770,7 +770,7 @@ async function importarClientes(arr){
 const MSG_BRINDE_PADRAO='Olá {nome}! 👋 Sentimos sua falta aqui na 3M Centro Automotivo 🚗. Preparamos um *brinde especial* para você — passe aqui para retirar e conhecer nossas novidades! 🎁';
 function msgBrinde(){ return (state.config&&state.config.msg_brinde)||MSG_BRINDE_PADRAO; }
 function chamarSumido(ev,cid){ if(ev) ev.stopPropagation(); const c=getCliente(cid); const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp'); return; } const primeiro=(c.nome||'').split(' ')[0]; const msg=msgBrinde().replace(/{nome}/g,primeiro); window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank'); }
-function editarMsgBrinde(){ openModal(`<h3>Mensagem do brinde</h3><p class="sub">Use <b>{nome}</b> (primeiro nome) e <b>{brinde}</b> (o mimo que você escolhe na hora de enviar).</p><div class="field"><textarea id="mbTxt" rows="7" style="width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;color:var(--txt);padding:10px;font-size:14px">${esc((state.config&&state.config.msg_reativacao)||CONFIG_PADRAO.msg_reativacao)}</textarea></div><div class="hint">É a mesma mensagem usada na Reativação de clientes sumidos há 3+ meses.</div><div class="form-actions"><button class="btn gold" onclick="salvarMsgBrinde()">Salvar</button><button class="btn ghost" onclick="descartarModal()">Cancelar</button></div>`); }
+function editarMsgBrinde(){ openModal(`<h3>Mensagem do brinde</h3><p class="sub">Use <b>{nome}</b> (primeiro nome) e <b>{brinde}</b> (o mimo que você escolhe na hora de enviar).</p><div class="field"><textarea id="mbTxt" rows="7" style="width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;color:var(--txt);padding:10px;font-size:var(--fs-md)">${esc((state.config&&state.config.msg_reativacao)||CONFIG_PADRAO.msg_reativacao)}</textarea></div><div class="hint">É a mesma mensagem usada na Reativação de clientes sumidos há 3+ meses.</div><div class="form-actions"><button class="btn gold" onclick="salvarMsgBrinde()">Salvar</button><button class="btn ghost" onclick="descartarModal()">Cancelar</button></div>`); }
 function salvarMsgBrinde(){ state.config.msg_reativacao=val('mbTxt').trim()||CONFIG_PADRAO.msg_reativacao; salvar(); closeModal(); renderClientes(); toast('Mensagem salva ✓'); }
 function marcarSumido(cid){ const c=getCliente(cid); if(!c) return; c.lead='sumido'; c.atualizado=Date.now(); salvar(); refreshAtual(); toast('Marcado como sumido'); }
 function reativarCliente(cid){ const c=getCliente(cid); if(!c) return; c.lead=''; c.atualizado=Date.now(); salvar(); refreshAtual(); toast('Cliente reativado ✓'); }
@@ -906,7 +906,7 @@ function contaLojistaPanel(c){
     return `<div class="row click" onclick='go("os","${o.id}")'><div class="main"><div class="t">${esc(v?nomeVeiculo(v):'Carro')} <span class="plate">${esc((v&&v.placa)||'—')}</span></div><div class="s">${o.data?fmtBR(parseISO(o.data)):'—'}${serv?(' · '+esc(serv)):''}</div></div><div class="acts"><span class="valor-tag" style="color:var(--amber)">${moneyFmt(restanteOS(o))}</span>${podeReceber?`<button class="btn sm green" onclick='event.stopPropagation(); pagamentoModal("${o.id}","final")'>Receber</button>`:''}</div></div>`; }).join('');
   return `<div class="panel" style="margin-top:12px;border-color:#a97bd6">
     <div class="row" style="margin-bottom:8px"><div class="t" style="color:#c9a3ec">💰 Conta do lojista</div>${podeReceber&&os.length?`<button class="btn sm green" onclick='receberMesLojista("${c.id}")'>Receber vários</button>`:''}</div>
-    <div class="kv" style="margin-bottom:${os.length?'8px':'0'}"><span class="k">A receber (serviços entregues, não pagos)</span><span class="v" style="font-size:17px;font-weight:800;color:var(--amber)">${moneyFmt(total)}</span></div>
+    <div class="kv" style="margin-bottom:${os.length?'8px':'0'}"><span class="k">A receber (serviços entregues, não pagos)</span><span class="v" style="font-size:var(--fs-xl);font-weight:800;color:var(--amber)">${moneyFmt(total)}</span></div>
     ${os.length?`<div class="rows">${lista}</div>`:'<div class="note">Nada a receber no momento. 👍</div>'}</div>`;
 }
 function receberMesLojista(cid){ if(!ehAdmin()&&!pode('valores')){ toast('Sem permissão'); return; }
@@ -966,7 +966,7 @@ function arvoreOS(v, tipo){
     const quando = alvo==='agendamento' && o.agenda_data ? (fmtBR(parseISO(o.agenda_data))+(o.agenda_hora?(' '+o.agenda_hora):'')) : fmtBR(parseISO(o.data));
     const _rev=(o.revisada_para && getOS(o.revisada_para))?getOS(o.revisada_para):null;
     const _revDe=(o.revisao_de && getOS(o.revisao_de))?getOS(o.revisao_de):null;
-    const _tag=_rev?` <span class="badge" style="border-color:#5a8a4a;color:#8fce7a;font-size:11px">↩ revisada</span>`:(_revDe?` <span class="badge" style="border-color:#8a7a3a;color:#d8c078;font-size:11px">↩ revisão</span>`:'');
+    const _tag=_rev?` <span class="badge" style="border-color:#5a8a4a;color:#8fce7a;font-size:var(--fs-xs)">↩ revisada</span>`:(_revDe?` <span class="badge" style="border-color:#8a7a3a;color:#d8c078;font-size:var(--fs-xs)">↩ revisão</span>`:'');
     const _revLink=_rev?`<div class="tl-link" style="color:var(--green)" onclick='go("os","${_rev.id}")'>↩ ficha revisada e autorizada (Nº ${esc(_rev.codigo||'')}) →</div>`:'';
     return `<details class="tree"><summary><span class="td">${quando}${_tag}</span><span class="tk">${alvo==='agendamento'?'agendado':(moneyFmt(osTotal(o)))}</span><span class="arrow">${chevSvg()}</span></summary>
       <div class="tree-body">${linhas}${mdo}${_revLink}<div class="tl-link" onclick='go("os","${o.id}")'>ver ordem completa →</div></div></details>`;
@@ -1919,8 +1919,8 @@ function camposFaltandoHint(c){
   const faltam=CAMPOS_IMPORTANTES.filter(([k])=>!String(c[k]||'').trim()).map(([,r])=>r);
   if(!faltam.length) return '';
   return `<div class="panel" style="border-color:var(--amber);background:rgba(232,178,58,.08);margin-bottom:10px">
-    <div style="font-weight:700;color:var(--amber);font-size:13px">📋 Ainda falta preencher</div>
-    <div style="font-size:13px;color:var(--txt);margin-top:3px">${faltam.join(' · ')}</div></div>`;
+    <div style="font-weight:700;color:var(--amber);font-size:var(--fs-base)">📋 Ainda falta preencher</div>
+    <div style="font-size:var(--fs-base);color:var(--txt);margin-top:3px">${faltam.join(' · ')}</div></div>`;
 }
 function clienteTipoToggle(){ const rev=val('fCategoria')==='revenda';
   const set=(id,txt)=>{ const e=document.getElementById(id); if(e) e.textContent=txt; };
@@ -2162,7 +2162,7 @@ function prevLinha(o){ const prox=[o.nextKm!=null?nfmt(o.nextKm)+' km':null, o.n
   const ult=o.last?('Última: '+(o.last.km?nfmt(o.last.km)+' km':'?')+(o.last.data?(' · '+fmtBR(parseISO(o.last.data))):'')+(o.last.origem==='OS'?' (OS)':'')):'Sem registro';
   return `<div class="row"><div class="main"><div class="t">${esc(o.nome)}</div>
     <div class="s">${ult}${prox?(' → próx.: '+prox):''}</div></div>
-    <div style="text-align:right; font-size:12.5px; color:var(--muted)">${faltaTxt(o)}</div></div>`; }
+    <div style="text-align:right; font-size:var(--fs-sm); color:var(--muted)">${faltaTxt(o)}</div></div>`; }
 const SITUACOES=['Ruim','Bom','Excelente'];
 function prevVerificarLinha(vid,o){
   const btns=SITUACOES.map(s=>`<button class="rb ${s.toLowerCase()} ${o.situacao===s?'on':''}" onclick='setInspecao("${vid}","${esc(o.nome)}","${s}")'>${s}</button>`).join('');
@@ -2174,7 +2174,7 @@ let prevFiltro=null, prevVoltar=null;
 function setInspecao(vid,nome,valor){ if(!pode('editar')){ toast('Sem permissão para editar'); return; } const v=getVeiculo(vid); v.inspecao||={}; v.inspecao[nome]=valor; salvar(); openPrevencao(vid, prevFiltro, prevVoltar); }
 function renderPrevencaoResumo(vid){
   const v=getVeiculo(vid); const f=fichaPrevencao(vid);
-  return `<div style="font-size:13px; color:var(--muted); margin-bottom:10px">KM atual: <b style="color:var(--txt)">${v.km_atual?nfmt(v.km_atual)+' km':'—'}</b></div>
+  return `<div style="font-size:var(--fs-base); color:var(--muted); margin-bottom:10px">KM atual: <b style="color:var(--txt)">${v.km_atual?nfmt(v.km_atual)+' km':'—'}</b></div>
     <div class="stats3" style="margin-bottom:12px">
       <div class="stat red click" onclick='openPrevencao("${vid}","vencida")'><div class="n">${f.vencidos.length}</div><div class="l">Vencidos</div></div>
       <div class="stat amber click" onclick='openPrevencao("${vid}","proxima")'><div class="n">${f.proximos.length}</div><div class="l">Próximos</div></div>
@@ -2277,11 +2277,11 @@ function palavraParecida(a,b){ if(a===b) return 1; const c=a.length<=b.length?a:
 function semelhancaPeca(nome,texto){ const ts=tokensPeca(nome), cs=tokensPeca(texto); if(!ts.length) return 0;
   return ts.reduce((s,t)=>s+cs.reduce((m,c)=>Math.max(m,palavraParecida(t,c)),0),0)/ts.length; }
 function osVincLinha(row){ if(!podeVincularOS()) return '';
-  if(row._pend){ const p=row._pend; return `<div class="s" style="margin:0 0 8px;font-size:12px;color:var(--gold)">📦 Ao salvar a OS, sai do estoque: ${nfeQtd(p.qtde)} × ${esc(p.desc||'')} · ${p.nf?('NF '+esc(p.nf)):'sem nota'} · ${esc(p.forn||'—')} <a href="#" style="color:var(--red);margin-left:4px" onclick='event.preventDefault(); osPendTirar("${row.id}")'>tirar</a></div>`; }
+  if(row._pend){ const p=row._pend; return `<div class="s" style="margin:0 0 8px;font-size:var(--fs-sm);color:var(--gold)">📦 Ao salvar a OS, sai do estoque: ${nfeQtd(p.qtde)} × ${esc(p.desc||'')} · ${p.nf?('NF '+esc(p.nf)):'sem nota'} · ${esc(p.forn||'—')} <a href="#" style="color:var(--red);margin-left:4px" onclick='event.preventDefault(); osPendTirar("${row.id}")'>tirar</a></div>`; }
   if(!osFormId) return '';
-  if(!row._orig||!row._orig.id) return '<div class="hint" style="margin:0 0 8px;font-size:12px">Salve a OS para buscar esta peça na nota ou no estoque.</div>';
+  if(!row._orig||!row._orig.id) return '<div class="hint" style="margin:0 0 8px;font-size:var(--fs-sm)">Salve a OS para buscar esta peça na nota ou no estoque.</div>';
   const q=parseInt(row.qtde)||1, ligada=itemOsVinculado(row._orig), falta=q-ligada;
-  const orig=(row._orig.origens||[]).map(x=>`<div class="s" style="font-size:12px;color:var(--muted)">🔗 ${nfeQtd(x.qtde)} × ${esc(x.descricao||'')} · ${x.nf?('NF '+esc(x.nf)):'sem nota'} · ${esc(x.fornecedor||'—')} <a href="#" style="color:var(--red);margin-left:4px" onclick='event.preventDefault(); osVincDesfazer("${row.id}","${x.destino_id}")'>desfazer</a></div>`).join('');
+  const orig=(row._orig.origens||[]).map(x=>`<div class="s" style="font-size:var(--fs-sm);color:var(--muted)">🔗 ${nfeQtd(x.qtde)} × ${esc(x.descricao||'')} · ${x.nf?('NF '+esc(x.nf)):'sem nota'} · ${esc(x.fornecedor||'—')} <a href="#" style="color:var(--red);margin-left:4px" onclick='event.preventDefault(); osVincDesfazer("${row.id}","${x.destino_id}")'>desfazer</a></div>`).join('');
   const aberto=osVinc&&osVinc.rowId===row.id;
   return `<div style="margin:0 0 8px">${orig}${falta>0?`<button type="button" class="btn sm ghost" onclick='osVincAbrir("${row.id}")'>${aberto?'Fechar busca':('🔗 Buscar peça em nota / estoque'+(ligada>0?(' (faltam '+nfeQtd(falta)+')'):''))}</button>`:''}<div id="vinc-${row.id}"></div></div>`; }
 async function osVincAbrir(rowId){ if(osVinc&&osVinc.rowId===rowId){ osVinc=null; renderOsItens(); return; }
@@ -2343,7 +2343,7 @@ function renderOsItens(){ const box=document.getElementById('osItensBox');
 function atualizaLucroPecas(){ if(!pode('valores')) return; let tv=0,tc=0;
   osItens.forEach(r=>{ const q=Number(r.qtde)||1; const v=moneyParse(r.valor)*q; const c=moneyParse(r.custo)*q; tv+=v; tc+=c;
     const el=document.getElementById('lucro-'+r.id); if(el){ const temCusto=(r.custo!==''&&r.custo!=null); const l=v-c; el.textContent=temCusto?('lucro '+moneyFmt(l)+(c>0?(' · '+Math.round((l/c)*100)+'% s/ custo'):'')):'informe o custo'; el.style.color=temCusto?(l>=0?'var(--green)':'var(--red)'):'var(--muted)'; } });
-  const foot=document.getElementById('osLucroPecas'); if(foot){ const l=tv-tc; foot.innerHTML=moneyFmt(l)+(tc>0?(' <span style="font-size:12px;opacity:.85">('+Math.round((l/tc)*100)+'% sobre o custo)</span>'):''); foot.style.color=l>=0?'var(--green)':'var(--red)'; } }
+  const foot=document.getElementById('osLucroPecas'); if(foot){ const l=tv-tc; foot.innerHTML=moneyFmt(l)+(tc>0?(' <span style="font-size:var(--fs-sm);opacity:.85">('+Math.round((l/tc)*100)+'% sobre o custo)</span>'):''); foot.style.color=l>=0?'var(--green)':'var(--red)'; } }
 function comboRender(id, filtro){
   const el=document.getElementById('combo-'+id); if(!el) return;
   const f=(filtro||'').trim().toLowerCase();
@@ -2372,7 +2372,7 @@ function comboEstoque(id,filtro){
   lista.sort((a,b)=>String(b.n.dh_emi||'').localeCompare(String(a.n.dh_emi||'')));
   return `<div class="combo-empty" style="font-weight:600">📦 No estoque</div>`+lista.slice(0,8).map(({n,i})=>`<div class="combo-opt" onmousedown='event.preventDefault(); comboPickEstoque("${id}","${n.chave}","${i.id}")'>
     ${esc(i.descricao||'')}${i.codigo?` <span class="combo-preco">cód. ${esc(i.codigo)}</span>`:''}
-    <div style="font-size:11px;color:var(--muted)">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque · ${n.status==='manual'?'compra sem nota':('NF '+esc(n.numero||'—'))} · ${esc(n.nome_emit||'—')} · ${nfeFmtData(n.dh_emi)}${pode('valores')?(' · custo '+moneyFmt(nfeCustoParaOS(i,getOS(osFormId)))):''}</div></div>`).join('');
+    <div style="font-size:var(--fs-xs);color:var(--muted)">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque · ${n.status==='manual'?'compra sem nota':('NF '+esc(n.numero||'—'))} · ${esc(n.nome_emit||'—')} · ${nfeFmtData(n.dh_emi)}${pode('valores')?(' · custo '+moneyFmt(nfeCustoParaOS(i,getOS(osFormId)))):''}</div></div>`).join('');
 }
 async function comboPickEstoque(id,chave,itemId){
   const r=osItens.find(x=>x.id===id); const n=notasCompra&&notasCompra.notas.find(x=>x.chave===chave); const i=n&&n.itens.find(x=>x.id===itemId); if(!r||!i) return;
@@ -2437,7 +2437,7 @@ function calcOsPrevia(){
   const linhas=osItens.map(i=>({r:regraPorNome(i.nome)})).filter(x=>x.r);
   if(!v||!km||!data||!linhas.length){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='block';
-  box.innerHTML=`<div style="padding:6px 12px 4px; font-size:11px; color:var(--muted2); text-transform:uppercase; letter-spacing:.5px; font-weight:700">Retornos que serão gerados</div>`+
+  box.innerHTML=`<div style="padding:6px 12px 4px; font-size:var(--fs-xs); color:var(--muted2); text-transform:uppercase; letter-spacing:.5px; font-weight:700">Retornos que serão gerados</div>`+
     linhas.map(({r})=>{ const p=previsao(v,r,km,data); const kmTxt=p.kmPrevisto!=null?nfmt(p.kmPrevisto)+' km':'só por tempo';
       return `<div class="pi"><span>${esc(r.nome)}</span><span><b>${fmtBR(p.dataPrevista)}</b> · ${kmTxt}</span></div>`; }).join('');
 }
@@ -2577,7 +2577,7 @@ function renderOsMdo(){ const box=document.getElementById('osMdoBox'); if(!box) 
       ${row.terc
         ?`<input list="prestadoresDL" placeholder="Prestador (ex.: Retífica Ricardo)" value="${esc(row.prestador)}" oninput="setOsMdo('${row.id}','prestador',this.value)">`
         :`<select onchange="setOsMdo('${row.id}','mecanico_id',this.value)"><option value="">Mecânico responsável…</option>${opts}</select>`}
-      <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);cursor:pointer;margin:0"><input type="checkbox" style="width:16px;height:16px;flex:none;margin:0" ${row.terc?'checked':''} onchange="setOsMdoTerc('${row.id}',this.checked)"><span>🏭 Terceirizado (alinhamento, retífica…) — não gera comissão</span></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:var(--fs-sm);color:var(--muted);cursor:pointer;margin:0"><input type="checkbox" style="width:16px;height:16px;flex:none;margin:0" ${row.terc?'checked':''} onchange="setOsMdoTerc('${row.id}',this.checked)"><span>🏭 Terceirizado (alinhamento, retífica…) — não gera comissão</span></label>
     </div>
     <input class="os-val" inputmode="decimal" placeholder="${row.terc?'Cobrado R$':'M.O. R$'}" value="${esc(row.valor)}" oninput="setOsMdo('${row.id}','valor',this.value)">
     <button class="rm" onclick="removeOsMdo('${row.id}')">✕</button></div>
@@ -2598,15 +2598,15 @@ function removeOsMdo(id){ osMdo=osMdo.filter(x=>x.id!==id); renderOsMdo(); }
 // Dados internos do item (nota de compra de onde veio a peça) que a edição da OS preserva.
 function origemPecaOS(i){
   if(!pode('valores')||!(i.origens||[]).length) return '';
-  return i.origens.map(x=>`<div class="s" style="color:var(--muted);font-size:12px">🔒 ${x.peca_codigo?('<b>'+esc(x.peca_codigo)+'</b> · '):''}${esc(x.fornecedor||'—')} · ${x.nf?('NF '+esc(x.nf)):'sem nota'} de ${nfeFmtData(x.data)} · ${nfeQtd(x.qtde)} × ${moneyFmt(x.custo)} = ${moneyFmt((Number(x.qtde)||0)*(Number(x.custo)||0))}${i.custo_orcado!=null&&Number(i.custo_orcado)!==Number(x.custo)?(' <span title="custo do orçamento">(orçado '+moneyFmt(i.custo_orcado)+')</span>'):''}</div>`).join('');
+  return i.origens.map(x=>`<div class="s" style="color:var(--muted);font-size:var(--fs-sm)">🔒 ${x.peca_codigo?('<b>'+esc(x.peca_codigo)+'</b> · '):''}${esc(x.fornecedor||'—')} · ${x.nf?('NF '+esc(x.nf)):'sem nota'} de ${nfeFmtData(x.data)} · ${nfeQtd(x.qtde)} × ${moneyFmt(x.custo)} = ${moneyFmt((Number(x.qtde)||0)*(Number(x.custo)||0))}${i.custo_orcado!=null&&Number(i.custo_orcado)!==Number(x.custo)?(' <span title="custo do orçamento">(orçado '+moneyFmt(i.custo_orcado)+')</span>'):''}</div>`).join('');
 }
 // Custo de cada peça na visão interna: a soma das linhas fecha com "Custo das peças".
 function custoPecaOS(i){
   if(!pode('valores')||ehMecRestrito()) return '';
-  const q=Number(i.qtde)||1, c=Number(i.custo)||0, linha=t=>`<div class="s" style="color:var(--muted);font-size:12px">🔒 ${t}</div>`;
+  const q=Number(i.qtde)||1, c=Number(i.custo)||0, linha=t=>`<div class="s" style="color:var(--muted);font-size:var(--fs-sm)">🔒 ${t}</div>`;
   if((i.origens||[]).length){ const falta=q-itemOsVinculado(i), co=Number(i.custo_orcado)||0;
     return origemPecaOS(i)+(falta>0?linha(`${nfeQtd(falta)} sem nota × ${moneyFmt(co)} = ${moneyFmt(falta*co)}`):''); }
-  return c>0?linha(`Custo lançado à mão: ${q} × ${moneyFmt(c)} = ${moneyFmt(q*c)}`):`<div class="s" style="color:var(--amber);font-size:12px">🔒 Custo não lançado</div>`;
+  return c>0?linha(`Custo lançado à mão: ${q} × ${moneyFmt(c)} = ${moneyFmt(q*c)}`):`<div class="s" style="color:var(--amber);font-size:var(--fs-sm)">🔒 Custo não lançado</div>`;
 }
 function extrasItemOS(o){ if(!o) return {}; const x={}; ['origens','custo_orcado','peca_id','peca_codigo','ncm'].forEach(k=>{ if(o[k]!==undefined) x[k]=o[k]; }); return x; }
 function saveOS(id){
@@ -2747,8 +2747,8 @@ function renderMais(){
 }
 function abrirAreaClienteInfo(){
   openModal(`<h3>Área do Cliente</h3><p class="sub">Portal onde o cliente acompanha o serviço e o histórico do carro.</p>
-    <div class="panel"><p style="font-size:13.5px;margin:0 0 6px">Para dar acesso a um cliente: abra a ficha dele em <b>Clientes</b> e toque em <b>📲 Enviar acesso</b>.</p>
-    <p style="font-size:13px;color:var(--muted);margin:0">O convite vai pelo WhatsApp dele; ele confirma CPF e WhatsApp e cria a senha.</p></div>
+    <div class="panel"><p style="font-size:var(--fs-base);margin:0 0 6px">Para dar acesso a um cliente: abra a ficha dele em <b>Clientes</b> e toque em <b>📲 Enviar acesso</b>.</p>
+    <p style="font-size:var(--fs-base);color:var(--muted);margin:0">O convite vai pelo WhatsApp dele; ele confirma CPF e WhatsApp e cria a senha.</p></div>
     <div class="form-actions"><button class="btn gold" onclick='closeModal();goTab("clientes")'>Ir para Clientes</button><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
 }
 
@@ -3179,8 +3179,8 @@ function renderNotasCompra(){
       <button class="btn sm gold" id="btnBuscarNfe" onclick="buscarNotasSefaz()" ${notasCompraBusy?'disabled':''}>${notasCompraBusy?'Buscando…':'Buscar na SEFAZ'}</button></span></div>
     <div style="margin:0 0 10px"><input id="nfeBusca" placeholder="🔎 Buscar peça, fornecedor ou nº da NF (ex.: valvula, palio, 247997)" value="${esc(nfeFiltro)}"
       oninput="nfeFiltro=this.value; desenharListaNotas()" style="width:100%">
-      <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:13px;margin-top:8px;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${nfeSoPend?'checked':''} onchange="nfeSoPend=this.checked; desenharListaNotas()"><span>Só notas com peças ainda sem OS</span></label>
-      ${nNovas?`<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:13px;margin-top:6px;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${nfeSoNovas?'checked':''} onchange="nfeSoNovas=this.checked; desenharListaNotas()"><span>Só as novas (${nNovas})</span></label>`:''}</div>
+      <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:var(--fs-base);margin-top:8px;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${nfeSoPend?'checked':''} onchange="nfeSoPend=this.checked; desenharListaNotas()"><span>Só notas com peças ainda sem OS</span></label>
+      ${nNovas?`<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:var(--fs-base);margin-top:6px;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${nfeSoNovas?'checked':''} onchange="nfeSoNovas=this.checked; desenharListaNotas()"><span>Só as novas (${nNovas})</span></label>`:''}</div>
     <div class="rows" id="nfeLista"></div>`;
   desenharListaNotas();
 }
@@ -3235,7 +3235,7 @@ async function buscarNotasSefaz(){
 }
 async function diagnosticoFiscal(){
   toast('Conferindo certificado e SEFAZ…');
-  try{ const r=await fetch(API_FISCAL+'/diagnostico',{method:'POST'}); const d=await r.json(); openModal('<h3>Diagnóstico da ponte fiscal</h3><pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:60vh;overflow:auto;background:var(--panel,#111);padding:10px;border-radius:8px">'+esc(JSON.stringify(d,null,2))+'</pre><div class="form-actions"><button class="btn" onclick="closeModal()">Fechar</button></div>'); }
+  try{ const r=await fetch(API_FISCAL+'/diagnostico',{method:'POST'}); const d=await r.json(); openModal('<h3>Diagnóstico da ponte fiscal</h3><pre style="white-space:pre-wrap;word-break:break-word;font-size:var(--fs-sm);max-height:60vh;overflow:auto;background:var(--panel,#111);padding:10px;border-radius:8px">'+esc(JSON.stringify(d,null,2))+'</pre><div class="form-actions"><button class="btn" onclick="closeModal()">Fechar</button></div>'); }
   catch(e){ avisar('Erro: '+e.message); }
 }
 function nfeQtd(n){ return (Number(n)||0).toLocaleString('pt-BR',{maximumFractionDigits:3}); }
@@ -3251,16 +3251,16 @@ function openNotaCompra(chave){
   const retForn=Number(n.devolucao_forn)===1;
   const itens=n.itens.map(i=>{
     const dests=(i.destinos||[]).map(d=>{ const o=getOS(d.ordem_id); const it=o&&(o.itens||[]).find(x=>x.id===d.os_item_id);
-      return `<div style="font-size:12px;margin-top:3px;color:var(--green)">→ ${nfeQtd(d.qtde)} para ${esc(nfeOsRotulo(o))}${it?(' · '+esc(it.nome)):''}
+      return `<div style="font-size:var(--fs-sm);margin-top:3px;color:var(--green)">→ ${nfeQtd(d.qtde)} para ${esc(nfeOsRotulo(o))}${it?(' · '+esc(it.nome)):''}
         ${pode('editar')?`<a href="#" style="color:var(--red);margin-left:6px" onclick='desfazerDestino(event,"${chave}","${d.id}")'>desfazer</a>`:''}</div>`; }).join('');
     const dev=Number(i.devolvido)||0, naOS=retForn?0:(Number(i.qtde)||0)-(Number(i.saldo)||0)-dev;
-    const devForn=(i.devolvido_forn||[]).map(x=>`<div style="font-size:12px;margin-top:3px;color:var(--muted)">↩ ${nfeQtd(x.qtde)} devolvida${x.qtde>1?'s':''} pelo fornecedor na <a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${x.chave}")'>NF ${esc(x.numero||'')}</a></div>`).join('');
+    const devForn=(i.devolvido_forn||[]).map(x=>`<div style="font-size:var(--fs-sm);margin-top:3px;color:var(--muted)">↩ ${nfeQtd(x.qtde)} devolvida${x.qtde>1?'s':''} pelo fornecedor na <a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${x.chave}")'>NF ${esc(x.numero||'')}</a></div>`).join('');
     const devProprio=dev-(i.devolvido_forn||[]).reduce((s,x)=>s+(Number(x.qtde)||0),0);
     const saldoTxt=retForn?'<span style="color:var(--muted)">↩ voltou ao fornecedor (não está no estoque)</span>':(devProprio>0?`<span style="color:var(--muted)">↩ ${nfeQtd(devProprio)} ${esc(i.unidade||'')} devolvido ao fornecedor</span>${i.saldo>0||naOS>0?' · ':''}`:'')
       +(i.saldo>0?(n.historico?'':`<span style="color:var(--gold)">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque</span>`):(naOS>0?'<span style="color:var(--green)">tudo destinado</span>':''));
     return `<div class="row" style="display:block"><div style="display:flex;gap:8px;align-items:flex-start"><div class="main" style="flex:1">
       <div class="t">${esc(i.descricao)}</div>
-      <div style="font-size:15px;margin:4px 0"><b>Quantidade: ${nfeQtd(i.qtde)} ${esc(i.unidade||'un')}</b>${(i.destinos||[]).length?` · <span style="color:var(--green)">${i.saldo>0||dev>0?('✓ '+nfeQtd(naOS)+' na OS'):'✓ todas já na OS'}</span>`:''}</div>
+      <div style="font-size:var(--fs-lg);margin:4px 0"><b>Quantidade: ${nfeQtd(i.qtde)} ${esc(i.unidade||'un')}</b>${(i.destinos||[]).length?` · <span style="color:var(--green)">${i.saldo>0||dev>0?('✓ '+nfeQtd(naOS)+' na OS'):'✓ todas já na OS'}</span>`:''}</div>
       <div class="s">${i.peca_codigo?('<b>'+esc(i.peca_codigo)+'</b> · '):''}${nfeComposicaoCusto(i)} · NCM ${esc(i.ncm||'—')} · cód. forn. ${esc(i.codigo||'—')}</div>
       ${i.regra?`<div class="s">Na venda: <b>CFOP ${esc(i.regra.cfop)} · CSOSN ${esc(i.regra.csosn)} · PIS/Cofins ${esc(i.regra.pis_cst)}</b>${i.regra.conferir?' <span style="color:var(--gold)">⚠ conferir</span>':''}</div>`:''}
       <div class="s">${saldoTxt}</div>${devForn}${dests}</div>
@@ -3317,7 +3317,7 @@ async function abrirDevolucao(chave){
         <div class="field" style="margin:0;min-width:180px"><label>CFOP</label><select id="dvc-${i.id}">${[['5202','5202 — sem ST'],['5411','5411 — com ST']].map(([v,t])=>`<option value="${v}" ${cfopDevolucaoSug(i)===v?'selected':''}>${t}</option>`).join('')}</select></div>
       </div></div></div>`).join('')}</div>
     <div class="field" style="margin-top:10px"><label>Motivo</label><input id="dvMotivo" value="Mercadoria enviada errada"></div>
-    <div class="note" style="white-space:normal;font-size:12px">Vai tudo do XML da compra: código, descrição, NCM e preço, com desconto, ICMS, ST e IPI na proporção devolvida; o frete só volta se a devolução for da nota inteira, e a chave da nota de compra referenciada. CSOSN 900, PIS/Cofins 49. Confira as regras com o contador.</div>
+    <div class="note" style="white-space:normal;font-size:var(--fs-sm)">Vai tudo do XML da compra: código, descrição, NCM e preço, com desconto, ICMS, ST e IPI na proporção devolvida; o frete só volta se a devolução for da nota inteira, e a chave da nota de compra referenciada. CSOSN 900, PIS/Cofins 49. Confira as regras com o contador.</div>
     <div class="s" id="dvTotal" style="margin-top:8px"></div>
     <div class="form-actions"><button class="btn gold" id="dvOk" onclick='emitirDevolucao("${chave}")'>Emitir nota de devolução</button><button class="btn" onclick='openNotaCompra("${chave}")'>Voltar</button></div>`);
   devolucaoTotal(chave);
@@ -3383,7 +3383,7 @@ function renderDestinoOS(){
     <div class="note">${esc(i.descricao)}\n${nfeQtd(i.saldo)} ${esc(i.unidade||'')} disponíveis nesta nota</div>
     <div class="field" style="margin-top:10px"><input id="dstBusca" placeholder="Buscar por placa, cliente, OS ou peça" value="${esc(filtro)}"
       oninput="destinoCtx.filtro=this.value; clearTimeout(window._dstT); window._dstT=setTimeout(()=>{ renderDestinoOS(); const e=document.getElementById('dstBusca'); if(e){ e.focus(); e.setSelectionRange(e.value.length,e.value.length); } },250)"></div>
-    <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:13px;margin:0 0 8px;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${destinoCtx.todas?'checked':''} onchange="destinoCtx.todas=this.checked; renderDestinoOS()"><span>Mostrar também OS finalizadas (executadas)</span></label>
+    <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:var(--fs-base);margin:0 0 8px;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${destinoCtx.todas?'checked':''} onchange="destinoCtx.todas=this.checked; renderDestinoOS()"><span>Mostrar também OS finalizadas (executadas)</span></label>
     <div class="rows">${rows||emptyState('Nenhuma OS encontrada',destinoCtx.todas?'A OS precisa ter a peça lançada no orçamento.':'Só aparecem OS em agendamento, aguardando orçamento, em andamento ou carro liberado, com a peça lançada no orçamento.')}</div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" onclick='openNotaCompra("${chave}")'>Voltar</button></div>`);
 }
@@ -3398,7 +3398,7 @@ function escolherOSDestino(oid){
     <div class="note">Da nota: ${esc(i.descricao)} (${nfeQtd(i.saldo)} disponíveis · custo ${moneyFmt(nfeCustoParaOS(i,o))} cada${osSemFrete(o)?', sem o frete':', com frete (OS de antes de 28/11/2026)'})</div>
     <div class="field" style="margin-top:10px"><label>Peça do orçamento</label><select id="dstItem" onchange="const f=+this.selectedOptions[0].dataset.falta; if(f>0) document.getElementById('dstQtd').value=Math.min(f,${i.saldo});">${opts}</select></div>
     <div class="field"><label>Quantidade para esta OS</label><input id="dstQtd" inputmode="decimal" value="${sugestao}"></div>
-    <div class="note" style="font-size:12px">O cliente continua vendo só o nome e o valor do orçamento. Fornecedor, nota e custo real ficam guardados por dentro da OS (🔒).${i.saldo>sugestao?' O que sobrar fica no estoque.':''}</div>
+    <div class="note" style="font-size:var(--fs-sm)">O cliente continua vendo só o nome e o valor do orçamento. Fornecedor, nota e custo real ficam guardados por dentro da OS (🔒).${i.saldo>sugestao?' O que sobrar fica no estoque.':''}</div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" id="dstOk" onclick="confirmarDestino()">Confirmar</button><button class="btn" onclick="renderDestinoOS()">Voltar</button></div>`);
   const sel=document.getElementById('dstItem'); if(sel&&primeiro) sel.value=primeiro.id;
 }
@@ -3470,7 +3470,7 @@ function renderEntradaManual(){
         <div class="field" style="flex:1"><label>Qtde</label><input inputmode="decimal" value="${esc(i.qtde)}" oninput="manSet(${ix},'qtde',this.value)"></div>
         <div class="field" style="flex:1"><label>Custo unit.</label><input inputmode="decimal" placeholder="R$ 0,00" value="${esc(i.custo)}" oninput="manSet(${ix},'custo',this.value)"></div>
         <div class="field" style="flex:1"><label>NCM (opcional)</label><input inputmode="numeric" id="manNcm-${ix}" value="${esc(i.ncm)}" oninput="manSet(${ix},'ncm',this.value)"></div>
-      </div>${manItens.length>1?`<a href="#" style="color:var(--red);font-size:12px" onclick="event.preventDefault(); manItens.splice(${ix},1); renderEntradaManual();">remover peça</a>`:''}</div>`).join('');
+      </div>${manItens.length>1?`<a href="#" style="color:var(--red);font-size:var(--fs-sm)" onclick="event.preventDefault(); manItens.splice(${ix},1); renderEntradaManual();">remover peça</a>`:''}</div>`).join('');
   openModal(`<h3>Compra sem nota</h3>
     <div class="field"><label>Comprado de</label><select id="manForn" onchange="document.getElementById('manNovoBox').style.display=this.value==='__novo__'?'block':'none'">
       <option value="__novo__">➕ Outro / novo (digite abaixo)</option>${forn.map(f=>`<option value="${f.id}">${esc(f.nome)}${f.cnpj?(' · '+esc(f.cnpj)):''}</option>`).join('')}</select></div>
@@ -3481,9 +3481,9 @@ function renderEntradaManual(){
     ${linhas}
     <button class="btn sm" style="margin-top:8px" onclick="manItens.push({descricao:'',qtde:'1',custo:'',ncm:'',peca_id:''}); renderEntradaManual();">➕ Outra peça</button>
     <div class="field" style="margin-top:12px"><label>Foto do recibo ou comprovante (opcional)</label>
-      <input type="file" accept="image/*" onchange="manEnviarComprovante(this)"><div id="manCompSt" style="font-size:12px;color:var(--muted)">${manComprovante?'✓ Comprovante anexado':''}</div></div>
+      <input type="file" accept="image/*" onchange="manEnviarComprovante(this)"><div id="manCompSt" style="font-size:var(--fs-sm);color:var(--muted)">${manComprovante?'✓ Comprovante anexado':''}</div></div>
     <div class="field"><label>Frete / entrega (opcional)</label><input id="manFrete" inputmode="decimal" placeholder="R$ 0,00" value="${esc(vals.frete)}">
-      <div style="font-size:12px;color:var(--muted)">É dividido em partes iguais por unidade comprada e entra no custo das peças.</div></div>
+      <div style="font-size:var(--fs-sm);color:var(--muted)">É dividido em partes iguais por unidade comprada e entra no custo das peças.</div></div>
     <div class="field"><label>Observação (opcional)</label><input id="manObs" value="${esc(vals.obs)}" placeholder="Ex.: peça usada, garantia de 90 dias"></div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" id="manSalvar" onclick="salvarEntradaManual()">Salvar entrada</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`);
   const sel=document.getElementById('manForn'); if(sel&&fAtual) sel.value=fAtual;
@@ -3552,7 +3552,7 @@ function desenharRegrasFiscais(){
     <div style="margin-top:8px">✓ <b>Peça sem ST</b>: CFOP 5102 (outro estado 6102) e CSOSN 102, confirmado pelo contador em 26/10/2026.<br>
     ✓ <b>Peça comprada com ST já paga</b> (ex.: óleo): CSOSN 500, para o ICMS <b>não ser pago duas vezes</b> no DAS.</div></div>
     <input id="fiscalBusca" placeholder="🔎 Buscar peça, código ou NCM" value="${esc(fiscalFiltro)}" oninput="fiscalFiltro=this.value; desenharRegrasFiscaisLista()" style="width:100%">
-    <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:13px;margin:8px 0;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${fiscalSoConferir?'checked':''} onchange="fiscalSoConferir=this.checked; desenharRegrasFiscaisLista()"><span>Só as que precisam conferir</span></label>
+    <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;font-size:var(--fs-base);margin:8px 0;color:var(--muted);cursor:pointer"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" ${fiscalSoConferir?'checked':''} onchange="fiscalSoConferir=this.checked; desenharRegrasFiscaisLista()"><span>Só as que precisam conferir</span></label>
     <div class="rows" id="fiscalLista"></div>`;
   desenharRegrasFiscaisLista();
 }
@@ -3569,14 +3569,14 @@ function desenharRegrasFiscaisLista(){
 function abrirRegraFiscal(pid){
   const p=(fiscalRegras||[]).find(x=>x.peca_id===pid); if(!p) return; const r=p.efetiva||{};
   const s=p.salva;
-  const compras=p.compras.map(c=>`<tr><td>${esc(c.fornecedor||'—')}<div style="color:#999;font-size:11px">${c.nf?('NF '+esc(c.nf)):'sem nota'} · ${nfeFmtData(c.data)}</div></td><td>${fiscalRegraTxt(c.regra)}</td></tr>`).join('');
+  const compras=p.compras.map(c=>`<tr><td>${esc(c.fornecedor||'—')}<div style="color:#999;font-size:var(--fs-xs)">${c.nf?('NF '+esc(c.nf)):'sem nota'} · ${nfeFmtData(c.data)}</div></td><td>${fiscalRegraTxt(c.regra)}</td></tr>`).join('');
   openModal(`<h3>${p.codigo?(esc(p.codigo)+' · '):''}${esc(p.nome)}</h3>
-    <div class="note" style="white-space:normal"><div style="font-size:15px;margin-bottom:4px"><b>${fiscalRegraTxt(r)}</b> ${fiscalChip(p.status)}</div>${r.cfop_fora?('Cliente de outro estado: CFOP '+esc(r.cfop_fora)+' · '):''}NCM ${esc(p.ncm||'—')} · ${r.st?'com ST (ICMS já pago)':'sem ST (ICMS no DAS)'} · ${r.mono?'monofásica (PIS/Cofins já pago)':'PIS/Cofins normal'}${r.lubrificante?' · lubrificante':''}</div>
+    <div class="note" style="white-space:normal"><div style="font-size:var(--fs-lg);margin-bottom:4px"><b>${fiscalRegraTxt(r)}</b> ${fiscalChip(p.status)}</div>${r.cfop_fora?('Cliente de outro estado: CFOP '+esc(r.cfop_fora)+' · '):''}NCM ${esc(p.ncm||'—')} · ${r.st?'com ST (ICMS já pago)':'sem ST (ICMS no DAS)'} · ${r.mono?'monofásica (PIS/Cofins já pago)':'PIS/Cofins normal'}${r.lubrificante?' · lubrificante':''}</div>
     <div class="section-label">Por que esta regra</div>
     <div class="note" style="white-space:normal">${(r.motivos||[]).map(m=>'• '+esc(m)).join('<br>')}</div>
     ${p.avisos.length?`<div class="section-label">Para o contador conferir</div><div class="note" style="white-space:normal;border-color:var(--gold)">${p.avisos.map(a=>'⚠ '+esc(a)).join('<br>')}</div>`:''}
     ${s?`<div class="note" style="margin-top:8px;white-space:normal">${s.tipo==='aprovada'?'✓ Aprovada':'✎ Ajustada à mão'} por <b>${esc(s.por||'—')}</b> em ${new Date(s.em).toLocaleDateString('pt-BR')}${s.obs?(': '+esc(s.obs)):''}</div>`:''}
-    ${compras?`<div class="section-label">Compras desta peça</div><table style="width:100%;font-size:13px">${compras}</table>`:''}
+    ${compras?`<div class="section-label">Compras desta peça</div><table style="width:100%;font-size:var(--fs-base)">${compras}</table>`:''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
       ${pode('editar')&&p.sugerida&&p.status!=='aprovada'?`<button class="btn gold" onclick='aprovarRegraFiscal("${pid}")'>✓ Aprovar regra</button>`:''}
       ${pode('editar')?`<button class="btn" onclick='ajustarRegraFiscal("${pid}")'>Ajustar</button>`:''}
@@ -3691,7 +3691,7 @@ function desenharSimples(){
       <div class="field" style="margin:8px 0 0"><label>RBT12 informado pelo contador (está no extrato do PGDAS do mês)</label>
       <input inputmode="decimal" placeholder="R$ 0,00" value="${rbtCont!=null?String(rbtCont).replace('.',','):''}" onchange="simplesSalvarCfg('simples_rbt12','${mes}',this.value===''?'':moneyParse(this.value))"></div>
       <div style="margin-top:6px">Usado na conta: <b>${moneyFmt(rbt)}</b> ${rbtCont!=null?'(do contador)':'(do sistema)'}</div></div>
-    <table class="grade-fiscal" style="width:100%;font-size:13px;margin:10px 0;border-collapse:collapse">
+    <table class="grade-fiscal" style="width:100%;font-size:var(--fs-base);margin:10px 0;border-collapse:collapse">
       <tr><th style="text-align:left">Anexo</th><th>Faixa</th><th>Alíquota nominal</th><th>Parcela a deduzir</th><th>Alíquota efetiva</th></tr>
       ${[['I',A1],['III',A3]].map(([k,F])=>`<tr><td>${SIMPLES_ANEXOS[k].nome}</td><td style="text-align:center">${F.faixa}ª</td><td style="text-align:center">${pct(F.nominal)}</td><td style="text-align:center">${moneyFmt(F.deduzir)}</td><td style="text-align:center"><b>${pct(F.efetiva)}</b></td></tr>`).join('')}
     </table>
@@ -3700,17 +3700,17 @@ function desenharSimples(){
       <input inputmode="decimal" placeholder="Ex.: 2,01" value="${issCont!=null?String(issCont).replace('.',','):''}" onchange="simplesSalvarCfg('simples_iss_contador','${mes}',this.value===''?'':parseFloat(this.value.replace(',','.')))"></div>
       ${issCont!=null?(Math.abs(issCont-issEf)<0.015?'<div style="color:var(--green);margin-top:4px">✓ Bate com a conta do sistema.</div>':`<div style="color:var(--gold);margin-top:4px">⚠ Diferente da conta (${pct(issEf)}). Normal se o RBT12 usado não for o mesmo do contador: informe o RBT12 acima.</div>`):''}</div>
     <div class="section-label">Receita de ${mes.split('-').reverse().join('/')} por tipo (${oss.length} OS executadas)</div>
-    <table style="width:100%;font-size:13px;border-collapse:collapse">
-      <tr style="color:#999;font-size:11px"><td><b>TIPO</b></td><td style="text-align:right"><b>RECEITA</b></td><td style="text-align:right"><b>ALÍQUOTA</b></td><td style="text-align:right"><b>DAS</b></td></tr>
-      ${calc.map(c=>`<tr style="border-top:1px solid var(--line)"><td>${esc(c.nome)}<div style="color:#999;font-size:11px">${esc(c.obs)}</div></td><td style="text-align:right">${moneyFmt(c.rec)}</td><td style="text-align:right">${pct(c.aliq)}</td><td style="text-align:right">${moneyFmt(c.das)}</td></tr>`).join('')||'<tr><td colspan="4" style="color:#999">Nenhuma OS executada neste mês.</td></tr>'}
-      <tr style="border-top:2px solid var(--line2)"><td><b>Total</b></td><td style="text-align:right"><b>${moneyFmt(receita)}</b></td><td style="text-align:right">${receita?pct(total/receita*100):'—'}</td><td style="text-align:right"><b style="font-size:16px">${moneyFmt(total)}</b></td></tr>
+    <table style="width:100%;font-size:var(--fs-base);border-collapse:collapse">
+      <tr style="color:#999;font-size:var(--fs-xs)"><td><b>TIPO</b></td><td style="text-align:right"><b>RECEITA</b></td><td style="text-align:right"><b>ALÍQUOTA</b></td><td style="text-align:right"><b>DAS</b></td></tr>
+      ${calc.map(c=>`<tr style="border-top:1px solid var(--line)"><td>${esc(c.nome)}<div style="color:#999;font-size:var(--fs-xs)">${esc(c.obs)}</div></td><td style="text-align:right">${moneyFmt(c.rec)}</td><td style="text-align:right">${pct(c.aliq)}</td><td style="text-align:right">${moneyFmt(c.das)}</td></tr>`).join('')||'<tr><td colspan="4" style="color:#999">Nenhuma OS executada neste mês.</td></tr>'}
+      <tr style="border-top:2px solid var(--line2)"><td><b>Total</b></td><td style="text-align:right"><b>${moneyFmt(receita)}</b></td><td style="text-align:right">${receita?pct(total/receita*100):'—'}</td><td style="text-align:right"><b style="font-size:var(--fs-xl)">${moneyFmt(total)}</b></td></tr>
     </table>
     ${totalSemSeparar-total>0.01?`<div class="note" style="white-space:normal;margin-top:10px;border-color:var(--green)">💰 Sem separar ST e monofásicos, o DAS seria <b>${moneyFmt(totalSemSeparar)}</b>. A separação correta economiza <b>${moneyFmt(totalSemSeparar-total)}</b> neste mês. Confira com o contador se ele separa assim no PGDAS.</div>`:''}
     <div class="section-label">Por tributo</div>
-    <table style="width:100%;font-size:13px;border-collapse:collapse">${Object.entries(porTributo).filter(([,v])=>v>0.004).map(([t,v])=>`<tr style="border-top:1px solid var(--line)"><td>${esc(t)}</td><td style="text-align:right">${moneyFmt(v)}</td></tr>`).join('')}</table>
+    <table style="width:100%;font-size:var(--fs-base);border-collapse:collapse">${Object.entries(porTributo).filter(([,v])=>v>0.004).map(([t,v])=>`<tr style="border-top:1px solid var(--line)"><td>${esc(t)}</td><td style="text-align:right">${moneyFmt(v)}</td></tr>`).join('')}</table>
     ${semRegra.length?`<div class="section-label">Peças sem regra (${semRegra.length})</div><div class="note" style="white-space:normal">Estas peças não estão ligadas a nenhuma nota de compra e não foram achadas no cadastro com nota. Entram na conta como "paga tudo", que é o caso mais caro. Ligue a nota em Notas de compra → Destinar.</div>
       <div class="rows">${semRegra.slice(0,30).map(x=>`<div class="row click" onclick='go("os","${x.o.id}")'><div class="main"><div class="t">${esc(x.it.nome)}</div><div class="s">${esc(nfeOsRotulo(x.o))} · ${moneyFmt(x.val)}</div></div>${chev()}</div>`).join('')}</div>`:''}
-    <div class="note" style="white-space:normal;margin-top:12px;font-size:12px;color:var(--muted)">Como a conta é feita: alíquota efetiva = (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12 (LC 123/2006, art. 18). Mão de obra no Anexo III; peças no Anexo I. Peça com ST tira a parte do ICMS; peça monofásica tira PIS e Cofins. Descontos da OS já descontados da receita. Não entram: receitas fora das OS, ISS retido pelo cliente e ajustes que só o contador vê.</div>`;
+    <div class="note" style="white-space:normal;margin-top:12px;font-size:var(--fs-sm);color:var(--muted)">Como a conta é feita: alíquota efetiva = (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12 (LC 123/2006, art. 18). Mão de obra no Anexo III; peças no Anexo I. Peça com ST tira a parte do ICMS; peça monofásica tira PIS e Cofins. Descontos da OS já descontados da receita. Não entram: receitas fora das OS, ISS retido pelo cliente e ajustes que só o contador vê.</div>`;
 }
 
 /* ==================================================================
@@ -3946,7 +3946,7 @@ function renderEmissaoNota(){
           ${r?`<div class="s" style="margin-top:4px">→ CFOP ${esc(r.cfop)} · CSOSN ${esc(r.csosn)} · PIS/Cofins ${esc(r.pis_cst)}</div>`:''}</div>`}</div>`; }).join('')}</div>
     <div class="field" style="margin-top:10px"><label>Forma de pagamento</label><select onchange="emissaoCtx.pagamento=this.value">${NFE_PAGAMENTOS.map(([c,n])=>`<option value="${c}" ${ctx.pagamento===c?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="os-total" style="margin-top:6px"><span class="l"><b>Total da nota (só peças)</b></span><span class="v"><b>${moneyFmt(tot)}</b></span></div>
-    <div class="note" style="white-space:normal;font-size:12px">A mão de obra não entra nesta nota: ela vai na nota de serviço.</div>
+    <div class="note" style="white-space:normal;font-size:var(--fs-sm)">A mão de obra não entra nesta nota: ela vai na nota de serviço.</div>
     ${pendentes.length?`<div class="note" style="white-space:normal;color:var(--gold)">Faltam NCM e regra em ${pendentes.length} peça(s).</div>`:''}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="emOk" ${pendentes.length||!proximo?'disabled':''} onclick="confirmarEmissaoNota()">${cfg.tpAmb===2?'Emitir nota de teste':'Emitir nota fiscal'}</button>
     <button class="btn" onclick='closeModal()'>Cancelar</button></div>`);
@@ -3993,10 +3993,10 @@ async function desenharEmissaoCfg(){
       ${ehAdmin()?`<div style="margin-top:8px"><button class="btn sm" onclick="trocarAmbienteEmissao(${c.tpAmb===2?1:2})">${c.tpAmb===2?'Passar para produção':'Voltar para homologação'}</button> <button class="btn sm ghost" onclick="testarSefazGo()">Testar conexão com a SEFAZ-GO</button></div>`:''}</div>
     <div class="section-label">Série</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${['55','65'].map(m=>`<div class="field" style="margin:0;width:150px"><label>${m==='65'?'NFC-e (cupom)':'NF-e'}</label>${ehAdmin()?`<input id="serie${m}" inputmode="numeric" value="${esc(c.serie[m])}" onchange='salvarSerieEmissao("${m}",this.value)'>`:`<div style="padding:8px 0"><b>${esc(c.serie[m])}</b></div>`}</div>`).join('')}</div>
-    <div class="note" style="white-space:normal;font-size:12px">Cada série tem a sua numeração. Trocou a série, informe abaixo o próximo número de produção dela (série nova, sem uso: 1).</div>
+    <div class="note" style="white-space:normal;font-size:var(--fs-sm)">Cada série tem a sua numeração. Trocou a série, informe abaixo o próximo número de produção dela (série nova, sem uso: 1).</div>
     <div class="section-label">Próximo número</div>
-    <table style="width:100%;font-size:13px;border-collapse:collapse">${[2,1].map(tp=>['55','65'].map(m=>linhaNum(tp,m)).join('')).join('')}</table>
-    <div class="note" style="white-space:normal;font-size:12px">Se a empresa já emitiu notas por outro sistema, informe aqui o próximo número de produção de cada série (para não repetir número).</div>
+    <table style="width:100%;font-size:var(--fs-base);border-collapse:collapse">${[2,1].map(tp=>['55','65'].map(m=>linhaNum(tp,m)).join('')).join('')}</table>
+    <div class="note" style="white-space:normal;font-size:var(--fs-sm)">Se a empresa já emitiu notas por outro sistema, informe aqui o próximo número de produção de cada série (para não repetir número).</div>
     <div class="section-label">Notas emitidas (${notas.length})</div><div class="rows">${notas.map(n=>linhaNotaSaida(n)).join('')||emptyState('Nenhuma nota emitida','Emita pela OS: botão “Emitir nota das peças”.')}</div>`;
 }
 /* ---- Fiscal → Empresa: dados do emitente usados nas notas (só o administrador edita) ---- */
@@ -4033,7 +4033,7 @@ async function desenharEmpresaCfg(){
     <div class="section-label">Texto da nota de peças</div>
     <div class="field"><label>Informação complementar (Simples Nacional)</label><textarea id="emp_textoSimples" rows="2" ${dis}>${esc(e.textoSimples||'')}</textarea></div>
     ${ed?'<div class="form-actions"><button class="btn gold" onclick="salvarEmpresaCfg()">Salvar dados da empresa</button></div>':''}
-    <div class="note" style="white-space:normal;font-size:12px;color:var(--muted);margin-top:12px">Fora desta tela: o <b>CSC</b> da NFC-e fica guardado na ponte fiscal, e a ponte hoje se comunica com a <b>SEFAZ de Goiás</b> (peças) e com o <b>Ambiente Nacional da NFS-e</b> (serviço, vale para qualquer município). Outro estado precisa de ajuste na ponte.</div>`;
+    <div class="note" style="white-space:normal;font-size:var(--fs-sm);color:var(--muted);margin-top:12px">Fora desta tela: o <b>CSC</b> da NFC-e fica guardado na ponte fiscal, e a ponte hoje se comunica com a <b>SEFAZ de Goiás</b> (peças) e com o <b>Ambiente Nacional da NFS-e</b> (serviço, vale para qualquer município). Outro estado precisa de ajuste na ponte.</div>`;
   desenharCertificado();
 }
 /* ---- Certificado digital: enviado pela tela (fica criptografado; só a ponte abre) ---- */
@@ -4048,7 +4048,7 @@ async function desenharCertificado(){
   const situacao=a?`<div class="note" style="white-space:normal;border-color:${cor}">
       <b>${esc(a.titular||'')}</b><br>CNPJ ${esc(a.cnpj||'')} · válido até <b style="color:${cor}">${new Date(a.validoAte).toLocaleDateString('pt-BR')}</b>
       ${dias<0?' — <b>VENCIDO</b>: as notas não saem até trocar.':dias<=30?` — vence em ${dias} dia(s): renove e envie o novo.`:` (${dias} dias)`}
-      <br><span style="color:var(--muted);font-size:12px">${a.origem==='tela'&&d.enviado?`Enviado pela tela em ${new Date(d.enviado.enviadoEm).toLocaleString('pt-BR')}${d.enviado.quem?' por '+esc(d.enviado.quem):''}.`:'Instalado direto na ponte fiscal.'}</span></div>`
+      <br><span style="color:var(--muted);font-size:var(--fs-sm)">${a.origem==='tela'&&d.enviado?`Enviado pela tela em ${new Date(d.enviado.enviadoEm).toLocaleString('pt-BR')}${d.enviado.quem?' por '+esc(d.enviado.quem):''}.`:'Instalado direto na ponte fiscal.'}</span></div>`
     :`<div class="note" style="white-space:normal;color:var(--red)">${d.erroPonte?'A ponte fiscal não respondeu: '+esc(d.erroPonte):'Nenhum certificado: as notas não saem até enviar um.'}</div>`;
   const semProtecao=ed&&p&&p.protecao===false?`<div class="note" style="white-space:normal;color:var(--gold)">A ponte fiscal ainda não tem a chave que protege o certificado enviado pela tela. Peça ao suporte para configurar (CERT_KEK) antes de enviar.</div>`:'';
   el.innerHTML=situacao+semProtecao+(ed?`
@@ -4056,7 +4056,7 @@ async function desenharCertificado(){
       <div class="field"><label>Senha do certificado</label><input id="certSenha" type="password" autocomplete="new-password"></div></div>
     <div class="form-actions" style="flex-wrap:wrap"><button class="btn gold" id="certOk" onclick="enviarCertificado()">Enviar certificado</button>
       ${d.enviado?'<button class="btn ghost" onclick="removerCertificado()">Voltar a usar o da ponte</button>':''}</div>
-    <div class="s" style="color:var(--muted);font-size:12px">A senha só serve para abrir o arquivo e não é guardada. O certificado fica criptografado; só a ponte fiscal consegue usar.</div>`:'');
+    <div class="s" style="color:var(--muted);font-size:var(--fs-sm)">A senha só serve para abrir o arquivo e não é guardada. O certificado fica criptografado; só a ponte fiscal consegue usar.</div>`:'');
 }
 async function enviarCertificado(){
   const f=(document.getElementById('certArq')||{}).files; const arq=f&&f[0]; const senha=val('certSenha');
@@ -4307,7 +4307,7 @@ function relMetas(){ if(!metaComp) metaComp=toISO(hoje()).slice(0,7); const comp
   else if(metaVista==='semana'){ alvoMO=c.moDia*6; alvoPEC=c.pecDia*6; exec=osExecSemana(); lblMeta='Meta da semana'; lblPer='na semana'; }
   else { alvoMO=c.metaMO; alvoPEC=c.metaPEC; exec=osExecMes(comp); lblMeta='Meta do m\u00eas'; lblPer='no m\u00eas'; }
   const rMO=exec.reduce((s,o)=>s+osMdoTotal(o),0), rPEC=exec.reduce((s,o)=>s+pecasTotal(o),0);
-  const nav=`<div class="rel-atalhos" style="align-items:center;justify-content:center;gap:12px;margin-bottom:8px"><button class="btn sm ghost" onclick="metaMesShift(-1)">\u2039 anterior</button><b style="font-size:16px;min-width:130px;text-align:center">${nomeMesComp(comp)}</b><button class="btn sm ghost" onclick="metaMesShift(1)">pr\u00f3ximo \u203a</button></div>`;
+  const nav=`<div class="rel-atalhos" style="align-items:center;justify-content:center;gap:12px;margin-bottom:8px"><button class="btn sm ghost" onclick="metaMesShift(-1)">\u2039 anterior</button><b style="font-size:var(--fs-xl);min-width:130px;text-align:center">${nomeMesComp(comp)}</b><button class="btn sm ghost" onclick="metaMesShift(1)">pr\u00f3ximo \u203a</button></div>`;
   const vistaBar=`<div class="rel-atalhos" style="margin-bottom:10px">${[['dia','\ud83d\udcc5 Dia'],['semana','\ud83d\uddd3\ufe0f Semana'],['mes','\ud83d\udcc6 M\u00eas']].map(kv=>`<button class="btn sm ${metaVista===kv[0]?'gold':'ghost'}" onclick="metaVista='${kv[0]}'; renderRelatorios()">${kv[1]}</button>`).join('')}</div>`;
   const herd=pf._herdado?`<div class="hint" style="background:rgba(232,178,58,.1);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;margin-bottom:8px">\ud83d\udccb Campos carregados de <b>${nomeMesComp(pf._herdado)}</b>. Ajuste o que mudou e toque em <b>Salvar</b> para gravar este m\u00eas.</div>`:'';
   const autoLinha=podeAuto?`<button type="button" class="btn sm ghost" style="margin-bottom:8px" onclick="aplicarAutoDespesas()">\u26a1 Puxar despesas (m\u00e9dia dos \u00faltimos 3 meses)</button>`:`<div class="hint" style="margin-bottom:8px">\ud83d\udccc Preenchimento manual. O autom\u00e1tico liga com 3 meses de hist\u00f3rico no caixa (voc\u00ea tem ${mc.length}).</div>`;
@@ -4619,7 +4619,7 @@ function cxFiltrar(){ cxDe=val('cxDe')||''; cxAte=val('cxAte')||''; const de=cxD
       <div class="sf-item"><span class="sf-l">▲ Entradas (líq.)</span><b class="sf-v" style="color:var(--green)">${moneyFmt(entLiq)}</b></div>
       <div class="sf-item"><span class="sf-l">▼ Saídas</span><b class="sf-v" style="color:var(--red)">${moneyFmt(saiTot)}</b></div>
     </div>
-    <div class="sf-item sf-final" style="margin-bottom:10px;flex-direction:row;justify-content:space-between;align-items:center"><span class="sf-l" style="font-size:13px">💰 Saldo do período</span><b class="sf-v" style="color:${saldo>=0?'var(--green)':'var(--red)'}">${moneyFmt(saldo)}</b></div>
+    <div class="sf-item sf-final" style="margin-bottom:10px;flex-direction:row;justify-content:space-between;align-items:center"><span class="sf-l" style="font-size:var(--fs-base)">💰 Saldo do período</span><b class="sf-v" style="color:${saldo>=0?'var(--green)':'var(--red)'}">${moneyFmt(saldo)}</b></div>
     <div class="panel" style="margin-bottom:12px">
       <div class="cx-mini"><b>Entradas:</b> ${linhaForma(entF)}</div>
       <div class="cx-mini"><b>Saídas:</b> ${linhaForma(saiF)}</div>
@@ -4750,7 +4750,7 @@ function folhaMontar(f,comp){ const adis=ehMecanicoFunc(f)?adiantCalend(f.id,com
 function ajustarFolhaMes(fid){ const f=(state.mecanicos||[]).find(x=>x.id===fid); if(!f) return; const comp=folhaComp; const men=(f.folha_mensal&&f.folha_mensal[comp])||{}; const meta=Number(men.meta||0); const assidVal=Number(f.assiduidade||0); const assidOk=men.assid_ok!==false;
   openModal(`<h3>Folha de ${esc(f.nome)} — ${nomeMesComp(comp)}</h3>
     <div class="field"><label>Comissão por meta (R$) — deste mês</label><input id="fmMeta" inputmode="decimal" value="${meta?String(meta).replace('.',','):''}" placeholder="0,00"></div>
-    ${assidVal>0?`<label class="check-row" style="display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="fmAssid" ${assidOk?'checked':''} style="width:18px;height:18px"><span><b>Recebeu a assiduidade</b> (${moneyFmt(assidVal)})<br><span style="color:var(--muted);font-size:12px">Desmarque se faltou neste mês.</span></span></label>`:`<div class="hint">Sem valor de assiduidade no cadastro. Para usar, defina a "Assiduidade fixa" no cadastro do funcionário (Equipe).</div>`}
+    ${assidVal>0?`<label class="check-row" style="display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="fmAssid" ${assidOk?'checked':''} style="width:18px;height:18px"><span><b>Recebeu a assiduidade</b> (${moneyFmt(assidVal)})<br><span style="color:var(--muted);font-size:var(--fs-sm)">Desmarque se faltou neste mês.</span></span></label>`:`<div class="hint">Sem valor de assiduidade no cadastro. Para usar, defina a "Assiduidade fixa" no cadastro do funcionário (Equipe).</div>`}
     <div class="form-actions"><button class="btn green" onclick='salvarFolhaMes("${fid}")'>Salvar</button><button class="btn ghost" onclick="descartarModal()">Cancelar</button></div>`);
 }
 function salvarFolhaMes(fid){ const f=(state.mecanicos||[]).find(x=>x.id===fid); if(!f) return; const comp=folhaComp; const meta=moneyParse(val('fmMeta')); const assidEl=document.getElementById('fmAssid'); const assidOk=assidEl?assidEl.checked:true; f.folha_mensal=Object.assign({},f.folha_mensal||{}); f.folha_mensal[comp]={meta,assid_ok:assidOk}; f.atualizado=Date.now(); logAcao('Ajustou folha do mês', f.nome+' · '+nomeMesComp(comp), 'meta '+moneyFmt(meta)+(assidOk?' · assiduidade sim':' · assiduidade não')); salvar(); closeModal(); renderFolha(); toast('Folha do mês salva ✓'); }
@@ -4827,10 +4827,10 @@ function editMecanico(id){ const m=id?(state.mecanicos.find(x=>x.id===id)||{}):{
       <div class="field"><label>Telefone (WhatsApp)</label><input id="mTel" inputmode="tel" value="${esc(m.telefone||'')}" placeholder="62 99999-8888"></div></div>
     <div class="field"><label>Salário fixo mensal (R$)</label><input id="mSalario" inputmode="decimal" value="${m.salario?String(m.salario).replace('.',','):''}" placeholder="0,00"></div>
     <div class="field"><label>Assiduidade fixa (R$) <span style="color:var(--muted);font-weight:400">— valor cheio; na folha você marca se recebeu no mês</span></label><input id="mAssid" inputmode="decimal" value="${m.assiduidade?String(m.assiduidade).replace('.',','):''}" placeholder="0,00"></div>
-    <label class="check-row" style="display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="mSocio" ${isSocio?'checked':''} style="width:18px;height:18px"><span><b>Sócio / gestor</b><br><span style="color:var(--muted);font-size:12px">A folha e as saídas desta pessoa ficam visíveis só para o gestor (admin) — o administrativo não vê.</span></span></label>
+    <label class="check-row" style="display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="mSocio" ${isSocio?'checked':''} style="width:18px;height:18px"><span><b>Sócio / gestor</b><br><span style="color:var(--muted);font-size:var(--fs-sm)">A folha e as saídas desta pessoa ficam visíveis só para o gestor (admin) — o administrativo não vê.</span></span></label>
     <div class="hint">O % é para quem ganha por mão de obra. O salário fixo entra na Folha (os adiantamentos abatem do pagamento do dia 8). Pode ter os dois, um só, ou nenhum.</div>
     ${ehAdmin()?`<div class="lbl-perfil" style="margin-top:4px">Acesso ao sistema (login)</div>
-    <label class="check-row" style="display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="mAcesso" ${temUser?'checked':''} onchange="mAcessoToggle()" style="width:18px;height:18px"><span><b>Dar acesso ao app</b><br><span style="color:var(--muted);font-size:12px">Cria login e senha para essa pessoa entrar no sistema.</span></span></label>
+    <label class="check-row" style="display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:11px 13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" id="mAcesso" ${temUser?'checked':''} onchange="mAcessoToggle()" style="width:18px;height:18px"><span><b>Dar acesso ao app</b><br><span style="color:var(--muted);font-size:var(--fs-sm)">Cria login e senha para essa pessoa entrar no sistema.</span></span></label>
     <div id="mAcessoBox" style="display:${temUser?'':'none'}">
       <div class="grid2"><div class="field"><label>Login</label><input id="mLogin" value="${esc(u?u.login:'')}" placeholder="ex: joao"></div>
         <div class="field"><label>${temUser?'Nova senha (em branco = manter)':'Senha'}</label><input id="mSenha" type="password" placeholder="senha"></div></div>
@@ -5320,8 +5320,8 @@ async function instalarApp(){
       corpo=`<div style="background:var(--amber-bg);border:1px solid var(--amber);border-radius:12px;padding:12px 14px;margin-bottom:16px">⚠️ No iPhone, só o <b>Safari</b> consegue instalar o app. Você está em outro navegador${navegadorInterno()?' (dentro do WhatsApp/Instagram)':''}.</div>
         ${passo(1,'Toque no botão abaixo para copiar o endereço.')}${passo(2,'Abra o <b>Safari</b> (a bússola azul), cole o endereço na barra e entre.')}${passo(3,'No Safari, toque de novo em '+chip('📲 Instalar app')+' e siga o passo a passo.')}${linkBtn}`;
     } else {
-      corpo=`${passo(1,'Toque no botão '+chip(icoShare+' Compartilhar')+' do Safari.<div style="color:var(--muted);font-size:13px;margin-top:4px">Fica na barra de baixo (ou no topo, no iPad). Se não aparecer, toque em '+chip('⋯')+' ao lado do endereço e depois em Compartilhar.</div>')}
-        ${passo(2,'Role a lista para baixo e toque em '+chip(icoMais+' Adicionar à Tela de Início')+'.<div style="color:var(--muted);font-size:13px;margin-top:4px">Não achou? No fim da lista, toque em “Editar Ações” e ative essa opção.</div>')}
+      corpo=`${passo(1,'Toque no botão '+chip(icoShare+' Compartilhar')+' do Safari.<div style="color:var(--muted);font-size:var(--fs-base);margin-top:4px">Fica na barra de baixo (ou no topo, no iPad). Se não aparecer, toque em '+chip('⋯')+' ao lado do endereço e depois em Compartilhar.</div>')}
+        ${passo(2,'Role a lista para baixo e toque em '+chip(icoMais+' Adicionar à Tela de Início')+'.<div style="color:var(--muted);font-size:var(--fs-base);margin-top:4px">Não achou? No fim da lista, toque em “Editar Ações” e ative essa opção.</div>')}
         ${passo(3,'Toque em '+chip('Adicionar')+' no canto superior direito.')}
         ${passo(4,'Pronto! Abra pelo ícone <b>Oficina 3M</b> na tela inicial.')}`;
     }
@@ -5337,7 +5337,7 @@ async function instalarApp(){
   const o=document.createElement('div'); o.id='instOverlay';
   o.style.cssText='position:fixed;inset:0;z-index:400;background:rgba(6,7,9,.78);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;padding:12px';
   o.innerHTML=`<div style="width:100%;max-width:440px;max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0))">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><img src="/gestao/icones/icone-192.png" alt="" style="width:46px;height:46px;border-radius:11px"><div><div style="font-family:var(--disp);font-weight:700;font-size:20px;line-height:1.1">Instalar o app Oficina 3M</div><div style="color:var(--muted);font-size:13px">Fica com ícone na tela inicial, igual a um aplicativo</div></div></div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><img src="/gestao/icones/icone-192.png" alt="" style="width:46px;height:46px;border-radius:11px"><div><div style="font-family:var(--disp);font-weight:700;font-size:var(--fs-3xl);line-height:1.1">Instalar o app Oficina 3M</div><div style="color:var(--muted);font-size:var(--fs-base)">Fica com ícone na tela inicial, igual a um aplicativo</div></div></div>
     ${corpo}<button class="btn gold" style="width:100%;margin-top:8px" onclick="fecharInstalar()">Fechar</button></div>`;
   o.addEventListener('click', e=>{ if(e.target===o) fecharInstalar(); });
   document.body.appendChild(o);
