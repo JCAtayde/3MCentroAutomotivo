@@ -30,11 +30,13 @@ const ins = (tab, o) => `INSERT INTO ${tab} (${Object.keys(o).join(',')}) VALUES
 const linhas = [];
 const agora = Date.now();
 
-// Usuários: administrador e um mecânico (perfil restrito) para testar permissões.
+// Usuários: administrador, atendente e um mecânico (perfil restrito) para testar permissões.
 const adm = await hashNovo('teste1234');
 const mec = await hashNovo('teste1234');
 linhas.push(ins('usuarios', { id: 'u-teste', nome: 'Usuário Teste', login: 'teste', email: 'teste@exemplo.test', senha_hash: adm.senha_hash, salt: adm.salt, status: 'ativo', papel: 'admin', perfil: 'admin', perms: '', criado: agora, atualizado: agora }));
 linhas.push(ins('usuarios', { id: 'u-mec', nome: 'Mecânico Teste', login: 'mecanico', email: 'mecanico@exemplo.test', senha_hash: mec.senha_hash, salt: mec.salt, status: 'ativo', papel: 'operador', perfil: 'mecanico', perms: '', mecanico_id: 'm1', modo_mec: '1', criado: agora, atualizado: agora }));
+const atd = await hashNovo('teste1234');
+linhas.push(ins('usuarios', { id: 'u-atd', nome: 'Atendente Teste', login: 'atendente', email: 'atendente@exemplo.test', senha_hash: atd.senha_hash, salt: atd.salt, status: 'ativo', papel: 'operador', perfil: 'atendente', perms: '', criado: agora, atualizado: agora }));
 
 // Equipe
 [['m1', 'Mecânico Alfa', 40], ['m2', 'Mecânico Beta', 35], ['m3', 'Auxiliar Gama', 20]].forEach(([id, nome, perc]) =>
@@ -97,4 +99,4 @@ function executar(arq) {
 }
 executar(path.join(AQUI, 'estrutura.sql'));
 executar(arqDados);
-console.log(`Banco de teste criado em ${ESTADO}: ${clientes.length} clientes, ${ordens.length} OS, usuário "teste" / senha "teste1234" (e "mecanico" / "teste1234").`);
+console.log(`Banco de teste criado em ${ESTADO}: ${clientes.length} clientes, ${ordens.length} OS, usuário "teste" / senha "teste1234" (e "mecanico" e "atendente", mesma senha).`);

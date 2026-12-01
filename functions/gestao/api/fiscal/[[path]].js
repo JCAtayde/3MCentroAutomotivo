@@ -63,6 +63,7 @@
  */
 
 import { EMPRESA_PADRAO, COD_UF, carregarEmpresa, salvarEmpresa, emitenteNFe } from '../../../_lib/empresa.js';
+import { permissoesDoUsuario } from '../../../_lib/permissoes.js';
 import { garantirTabelaNfse, configNfse, salvarConfigNfse, emitirNfse, cancelarNfse, danfseHtml, linksNfse } from '../../../_lib/nfse.js';
 
 // Regra da SEFAZ: sem documentos novos (137) ou já no fim da fila, esperar 1 hora
@@ -1253,6 +1254,9 @@ export async function onRequest(context) {
 
   try {
     await garantirTabelas(DB);
+    // Notas, compras e custos: o mecânico não acessa (a tela dele também não mostra). A busca automática segue.
+    const perm = await permissoesDoUsuario(DB, context.data.usuario);
+    if (perm.semDados) return jsonResp({ error: 'Sem permissão para a parte fiscal.' }, 403);
 
     if (request.method === 'GET' && acao === 'notas') {
       const [notas, itens, dest, ctl] = await Promise.all([

@@ -86,7 +86,7 @@ export async function usuarioDaSessao(DB, request) {
   if (!payload || !assinatura || !iguais(assinatura, await hmac(payload, await segredo(DB)))) return null;
   let s; try { s = JSON.parse(deB64url(payload)); } catch (e) { return null; }
   if (!s || !s.u || !(s.e > Date.now())) return null;
-  const u = await DB.prepare('SELECT id, nome, login, status, papel, perfil, perms, senha_hash FROM usuarios WHERE id=?').bind(s.u).first();
+  const u = await DB.prepare('SELECT id, nome, login, status, papel, perfil, perms, mecanico_id, modo_mec, senha_hash FROM usuarios WHERE id=?').bind(s.u).first();
   if (!u || u.status !== 'ativo' || impressao(u) !== s.f) return null;
   return u;
 }

@@ -3,7 +3,10 @@
  * Rota: /gestao/api/*   |   Binding do banco: DB (D1)
  * Só responde com sessão de login (functions/gestao/api/_middleware.js); o usuário
  * da sessão chega em context.data.usuario.
+ * O que cada login recebe e pode gravar é conferido aqui (functions/_lib/permissoes.js),
+ * não só na tela: o mecânico recebe só as OS dele e ninguém exclui sem a permissão "Excluir".
  */
+import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
 
 const SCHEMA = {
   clientes: { cols:['id','nome','tipo','telefone1','telefone2','endereco','obs','contatos','nascimento','zap_num','lead','cpf','rua','setor','cidade','estado','cep','quadra','lote','numero','complemento','categoria','razao','reativado_em','criado','atualizado'], json:['contatos'] },
@@ -42,6 +45,8 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean); // ['gestao','api','<acao>']
   const acao = parts[2] || '';
+  const usuario = context.data.usuario || null;
+  const perm = await permissoesDoUsuario(DB, usuario);
 
   try {
     if (request.method === 'GET' && acao === 'state') {
@@ -60,7 +65,7 @@ export async function onRequest(context) {
       ]);
       const config = {};
       (cfg.results || []).forEach(r => { config[r.chave] = r.valor; });
-      return jsonResp({
+      return jsonResp(filtrarEstado({
         clientes: (cli.results || []).map(r => ({ ...r, contatos: parse(r.contatos, []) })),
         veiculos: (vei.results || []).map(r => ({ ...r, entrevista: parse(r.entrevista, null), inspecao: parse(r.inspecao, {}) })),
         ordens:   (ord.results || []).map(r => ({ ...r, itens: parse(r.itens, []), maodeobra: parse(r.maodeobra, []), midias: parse(r.midias, []), pecas_prev: parse(r.pecas_prev, []), descontos: parse(r.descontos, []), faltou: parse(r.faltou, null) })),
@@ -74,34 +79,43 @@ export async function onRequest(context) {
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
         app_versao: '2026-10-10.1',
         config,
-      });
+      }, perm, usuario && usuario.id));
     }
 
     if (request.method === 'POST' && acao === 'log') {
       const body = await request.json().catch(() => ({}));
       const e = body.entry || {};
       if (e && e.id) {
+        // Quem fez é o login da sessão, não o que o aparelho mandou.
         await DB.prepare('INSERT OR IGNORE INTO logs (id,quando,quem,quem_nome,acao,alvo,detalhe) VALUES (?,?,?,?,?,?,?)')
-          .bind(e.id, e.quando || Date.now(), e.quem || '', e.quem_nome || '', e.acao || '', e.alvo || '', e.detalhe || '').run();
+          .bind(String(e.id), Date.now(), usuario ? usuario.id : '', usuario ? usuario.nome : '', String(e.acao || '').slice(0, 200), String(e.alvo || '').slice(0, 300), String(e.detalhe || '').slice(0, 2000)).run();
       }
       return jsonResp({ ok: true });
     }
 
     if (request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
-      // Usuários, perfis e permissões: só o administrador muda. Para os outros a escrita é
-      // ignorada (sem erro, para a sincronização do navegador não travar nas demais tabelas).
-      const admin = context.data.usuario && context.data.usuario.papel === 'admin';
-      if ((acao === 'upsert' || acao === 'delete') && body.table === 'usuarios' && !admin) return jsonResp({ ok: true, ignorado: true });
-      if (acao === 'upsert')  { await upsertRows(DB, body.table, body.rows || []); return jsonResp({ ok: true }); }
-      if (acao === 'delete')  { await deleteRows(DB, body.table, body.ids || []);  return jsonResp({ ok: true }); }
+      // Gravação sem permissão é descartada sem erro (ok + ignorado), para a sincronização do aparelho
+      // não travar nas outras tabelas; na próxima sincronização o aparelho recebe de volta o que vale.
+      if (acao === 'upsert') {
+        if (!SCHEMA[body.table]) return jsonResp({ error: 'tabela inválida' }, 400);
+        const rows = Array.isArray(body.rows) ? body.rows.filter(r => r && r.id) : [];
+        const existentes = await existentesParaConferir(DB, body.table, rows, perm);
+        const c = conferirGravacao(body.table, rows, perm, existentes);
+        if (c.linhas.length) await upsertRows(DB, body.table, c.linhas, c.colunas);
+        const ignorado = rows.length - c.linhas.length;
+        return jsonResp(ignorado ? { ok: true, ignorado, motivo: c.motivo || 'sem permissão' } : { ok: true });
+      }
+      if (acao === 'delete') {
+        if (!SCHEMA[body.table]) return jsonResp({ error: 'tabela inválida' }, 400);
+        if (!podeExcluir(body.table, perm)) return jsonResp({ ok: true, ignorado: true, motivo: 'sem permissão para excluir' });
+        await deleteRows(DB, body.table, body.ids || []); return jsonResp({ ok: true });
+      }
       if (acao === 'config')  {
-        const cfg = { ...(body.config || {}) };
-        if (!admin) delete cfg.perfis_json;
-        await saveConfig(DB, cfg); return jsonResp({ ok: true });
+        await saveConfig(DB, conferirConfig(body.config || {}, perm)); return jsonResp({ ok: true });
       }
       if (acao === 'replace') {
-        if (!admin) return jsonResp({ error: 'Só o administrador pode substituir a base inteira.' }, 403);
+        if (!perm.admin) return jsonResp({ error: 'Só o administrador pode substituir a base inteira.' }, 403);
         await replaceAll(DB, body); return jsonResp({ ok: true });
       }
     }
@@ -112,15 +126,27 @@ export async function onRequest(context) {
   }
 }
 
-async function upsertRows(DB, table, rows) {
+/** Para o mecânico: as OS que ele quer gravar, como estão no banco (para saber se são dele). */
+async function existentesParaConferir(DB, table, rows, perm) {
+  const mapa = new Map();
+  if (perm.admin || !perm.semDados || !rows.length || table !== 'ordens') return mapa;
+  const ids = rows.map(r => r.id); const q = ids.map(() => '?').join(',');
+  const r = await DB.prepare(`SELECT id, mecanico_id, maodeobra FROM ordens WHERE id IN (${q})`).bind(...ids).all();
+  (r.results || []).forEach(o => mapa.set(o.id, { ...o, maodeobra: parse(o.maodeobra, []) }));
+  return mapa;
+}
+
+async function upsertRows(DB, table, rows, soColunas) {
   const s = SCHEMA[table];
   if (!s) throw new Error('tabela inválida: ' + table);
   if (!rows.length) return;
-  const placeholders = s.cols.map(() => '?').join(',');
-  const updates = s.cols.filter(c => c !== 'id').map(c => `${c}=excluded.${c}`).join(',');
-  const sql = `INSERT INTO ${table} (${s.cols.join(',')}) VALUES (${placeholders}) ON CONFLICT(id) DO UPDATE SET ${updates}`;
+  // soColunas: grava só essas colunas (o resto da linha que já existe fica como está).
+  const cols = soColunas ? s.cols.filter(c => soColunas.includes(c)) : s.cols;
+  const placeholders = cols.map(() => '?').join(',');
+  const updates = cols.filter(c => c !== 'id').map(c => `${c}=excluded.${c}`).join(',');
+  const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES (${placeholders}) ON CONFLICT(id) DO UPDATE SET ${updates}`;
   const stmts = rows.map(row => {
-    const vals = s.cols.map(c => {
+    const vals = cols.map(c => {
       let v = row[c];
       if (s.json.includes(c)) return v === undefined ? null : JSON.stringify(v);
       return v === undefined ? null : v;
