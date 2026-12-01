@@ -7,21 +7,24 @@
  * não só na tela: o mecânico recebe só as OS dele e ninguém exclui sem a permissão "Excluir".
  */
 import { SQL_TABELA_LIXEIRA, linhasLixeira, ordemRestauracao, NOME_TABELA, rotulo } from '../../_lib/lixeira.js';
+import { mesclarLinha, precisaMesclar } from '../../_lib/mesclar.js';
 import { SQL_TABELA_HISTORICO, JANELA_MS, diffLinha, mesclar, resumo } from '../../_lib/historico.js';
 import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
 
 const SCHEMA = {
-  clientes: { cols:['id','nome','tipo','telefone1','telefone2','endereco','obs','contatos','nascimento','zap_num','lead','cpf','rua','setor','cidade','estado','cep','quadra','lote','numero','complemento','categoria','razao','reativado_em','criado','atualizado'], json:['contatos'] },
-  veiculos: { cols:['id','cliente_id','placa','modelo','ano','cor','km_atual','media_km_mes','entrevista','inspecao','cambio','criado','atualizado'], json:['entrevista','inspecao'] },
-  ordens:   { cols:['id','veiculo_id','data','km','reclamacao','obs_mecanico','obs_admin','itens','maodeobra','status','agenda_data','agenda_hora','mecanico_id','midias','codigo','pecas_prev','descontos','retorno_de','faltou','motivo_rejeicao','fechado_em','revisao_de','revisada_para','criado','atualizado'], json:['itens','maodeobra','midias','pecas_prev','descontos','faltou'] },
+  clientes: { cols:['id','nome','tipo','telefone1','telefone2','endereco','obs','contatos','nascimento','zap_num','lead','cpf','rua','setor','cidade','estado','cep','quadra','lote','numero','complemento','categoria','razao','reativado_em','criado','atualizado','versao'], json:['contatos'] },
+  veiculos: { cols:['id','cliente_id','placa','modelo','ano','cor','km_atual','media_km_mes','entrevista','inspecao','cambio','criado','atualizado','versao'], json:['entrevista','inspecao'] },
+  ordens:   { cols:['id','veiculo_id','data','km','reclamacao','obs_mecanico','obs_admin','itens','maodeobra','status','agenda_data','agenda_hora','mecanico_id','midias','codigo','pecas_prev','descontos','retorno_de','faltou','motivo_rejeicao','fechado_em','revisao_de','revisada_para','criado','atualizado','versao'], json:['itens','maodeobra','midias','pecas_prev','descontos','faltou'] },
   regras:   { cols:['id','nome','km','meses','ordem','preco'], json:[] },
-  mecanicos:{ cols:['id','nome','percentual','ativo','telefone','salario','funcao','socio','assiduidade','folha_mensal','criado','atualizado'], json:['folha_mensal'] },
-  caixa:    { cols:['id','tipo','data','valor','forma','taxa','liquido','descricao','ordem_id','parcelas','categoria','funcionario_id','cartao_tipo','socio','conta','vencimento','pagamento','fornecedor_id','parcela_grupo','nota','competencia','criado','atualizado'], json:[] },
+  mecanicos:{ cols:['id','nome','percentual','ativo','telefone','salario','funcao','socio','assiduidade','folha_mensal','criado','atualizado','versao'], json:['folha_mensal'] },
+  caixa:    { cols:['id','tipo','data','valor','forma','taxa','liquido','descricao','ordem_id','parcelas','categoria','funcionario_id','cartao_tipo','socio','conta','vencimento','pagamento','fornecedor_id','parcela_grupo','nota','competencia','criado','atualizado','versao'], json:[] },
   // senha_hash e salt ficam de fora de propósito: senha só muda pelas rotas /gestao/api/auth/*.
   usuarios: { cols:['id','nome','login','status','papel','email','perms','reset','mecanico_id','modo_mec','perfil','criado','atualizado'], json:['perms'] },
   pecas:    { cols:['id','nome','preco','criado','atualizado'], json:[] },
   fornecedores: { cols:['id','nome','cnpj','telefone','obs','criado','atualizado'], json:[] },
 };
+
+const TABELAS_COM_VERSAO = ['clientes', 'veiculos', 'ordens', 'mecanicos', 'caixa'];
 
 const jsonResp = (o, s = 200) =>
   new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -45,6 +48,8 @@ export async function onRequest(context) {
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN revisao_de TEXT').run(); } catch (e) { /* coluna já existe */ }
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN revisada_para TEXT').run(); } catch (e) { /* coluna já existe */ }
   try { await DB.prepare('ALTER TABLE caixa ADD COLUMN competencia TEXT').run(); } catch (e) { /* coluna já existe */ }
+  // Versão de cada linha, aumentada pelo servidor a cada gravação (para juntar o que dois aparelhos mudaram).
+  for (const t of TABELAS_COM_VERSAO) { try { await DB.prepare(`ALTER TABLE ${t} ADD COLUMN versao INTEGER`).run(); } catch (e) { /* coluna já existe */ } }
 
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean); // ['gestao','api','<acao>']
@@ -81,7 +86,7 @@ export async function onRequest(context) {
         fornecedores: (forn.results || []),
         logs: (lgs.results || []),
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
-        app_versao: '2026-10-10.1',
+        app_versao: '2026-12-01.1',
         config,
       }, perm, usuario && usuario.id));
     }
@@ -128,10 +133,27 @@ export async function onRequest(context) {
         const existentes = await existentesParaConferir(DB, body.table, rows, perm);
         const c = conferirGravacao(body.table, rows, perm, existentes);
         const antes = c.linhas.length ? await linhasPorId(DB, body.table, c.linhas.map(r => r.id)) : new Map();
-        if (c.linhas.length) await upsertRows(DB, body.table, c.linhas, c.colunas);
+        // Junta com o que outro aparelho gravou no meio tempo e dá versão nova a cada linha.
+        const comVersao = TABELAS_COM_VERSAO.includes(body.table);
+        const versoes = {}, doServidor = {}, conflitos = [];
+        const finais = c.linhas.map(r => {
+          const a = antes.get(r.id); let linha = r;
+          if (comVersao && !c.colunas && precisaMesclar(a, r)) {
+            const m = mesclarLinha(a, r, r._base, SCHEMA[body.table].cols, SCHEMA[body.table].json);
+            linha = m.linha;
+            if (Object.keys(m.doServidor).length) doServidor[r.id] = m.doServidor;
+            if (m.conflitos.length) conflitos.push({ id: r.id, rotulo: rotulo(body.table, { ...(a || {}), ...linha }), conflitos: m.conflitos });
+          }
+          if (comVersao) { linha = { ...linha, versao: (Number(a && a.versao) || 0) + 1 }; versoes[r.id] = linha.versao; }
+          return linha;
+        });
+        if (finais.length) await upsertRows(DB, body.table, finais, c.colunas);
         const ignorado = rows.length - c.linhas.length;
+        const quemAntes = conflitos.length ? await ultimosAutores(DB, body.table, conflitos.map(x => x.id)) : {};
         await anotar(DB, usuario, [
-          ...c.linhas.map(r => {
+          ...conflitos.map(x => ({ tabela: body.table, registro_id: x.id, rotulo: x.rotulo, operacao: 'conflito',
+            mudancas: x.conflitos.map(k => ({ campo: k.campo, mantido: k.mantido, descartado: k.descartado, de: '', para: '' })) })),
+          ...finais.map(r => {
             const a = antes.get(r.id);
             const cols = c.colunas || SCHEMA[body.table].cols; const depois = Object.fromEntries(Object.entries(r).filter(([k]) => cols.includes(k)));
             return a ? { tabela: body.table, registro_id: r.id, rotulo: rotulo(body.table, { ...a, ...depois }), operacao: 'alterou', mudancas: diffLinha(a, depois, SCHEMA[body.table].json) }
@@ -140,7 +162,12 @@ export async function onRequest(context) {
           ...(ignorado ? [{ tabela: body.table, registro_id: rows.filter(r => !c.linhas.includes(r)).map(r => r.id).slice(0, 5).join(','), rotulo: '',
             operacao: 'recusou', mudancas: [{ campo: 'motivo', de: '', para: (c.motivo || 'sem permissão') + ' (' + ignorado + ' registro(s))' }] }] : []),
         ]);
-        return jsonResp(ignorado ? { ok: true, ignorado, motivo: c.motivo || 'sem permissão' } : { ok: true });
+        const resp = { ok: true };
+        if (comVersao) resp.versoes = versoes;
+        if (Object.keys(doServidor).length) resp.doServidor = doServidor;
+        if (conflitos.length) resp.conflitos = conflitos.map(x => ({ id: x.id, rotulo: x.rotulo, campos: x.conflitos.map(k => k.campo), quem: quemAntes[x.id] || 'outra pessoa' }));
+        if (ignorado) Object.assign(resp, { ignorado, motivo: c.motivo || 'sem permissão' });
+        return jsonResp(resp);
       }
       if (acao === 'delete') {
         if (!SCHEMA[body.table]) return jsonResp({ error: 'tabela inválida' }, 400);
@@ -166,6 +193,16 @@ export async function onRequest(context) {
   } catch (e) {
     return jsonResp({ error: String((e && e.message) || e) }, 500);
   }
+}
+
+/** Nome de quem gravou por último cada linha (pelo histórico), para o aviso de conflito. */
+async function ultimosAutores(DB, table, ids) {
+  const r = {};
+  for (const id of ids) {
+    const h = await DB.prepare("SELECT quem_nome FROM historico WHERE tabela=? AND registro_id=? AND operacao IN ('alterou','criou','restaurou') ORDER BY ate DESC LIMIT 1").bind(table, id).first();
+    if (h && h.quem_nome) r[id] = h.quem_nome;
+  }
+  return r;
 }
 
 /** Linhas atuais do banco por id (em lotes: o D1 aceita até 100 valores por consulta). */
@@ -222,7 +259,7 @@ async function upsertRows(DB, table, rows, soColunas) {
   if (!s) throw new Error('tabela inválida: ' + table);
   if (!rows.length) return;
   // soColunas: grava só essas colunas (o resto da linha que já existe fica como está).
-  const cols = soColunas ? s.cols.filter(c => soColunas.includes(c)) : s.cols;
+  const cols = soColunas ? s.cols.filter(c => soColunas.includes(c) || c === 'versao') : s.cols;
   const placeholders = cols.map(() => '?').join(',');
   const updates = cols.filter(c => c !== 'id').map(c => `${c}=excluded.${c}`).join(',');
   const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES (${placeholders}) ON CONFLICT(id) DO UPDATE SET ${updates}`;

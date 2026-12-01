@@ -16,7 +16,7 @@ export const SQL_TABELA_HISTORICO = [
 ];
 export const JANELA_MS = 15 * 60 * 1000;
 
-const IGNORAR = new Set(['id', 'criado', 'atualizado']);
+const IGNORAR = new Set(['id', 'criado', 'atualizado', 'versao']);
 
 export const NOMES_CAMPOS = {
   status: 'Status', data: 'Data', km: 'KM', reclamacao: 'Reclamação', obs_mecanico: 'Laudo do mecânico', obs_admin: 'Obs. interna',
@@ -105,6 +105,7 @@ export function mesclar(anteriores, novas) {
 export function resumo(mudancas) {
   return (mudancas || []).map(m => {
     if (m.campo === 'motivo') return m.para || '';
+    if ('mantido' in m) return nomeCampo(m.campo) + ': ficou ' + (curto(m.mantido, 80) || 'vazio') + '; a versão gravada depois (' + (curto(m.descartado, 80) || 'vazio') + ') não entrou';
     if (m.lista) {
       const p = [];
       if (m.lista.add.length) p.push('+ ' + m.lista.add.join(', '));

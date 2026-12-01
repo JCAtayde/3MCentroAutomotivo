@@ -766,7 +766,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-10-10.1';
+const APP_VERSAO='2026-12-01.1';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -807,17 +807,44 @@ async function enviarMudancas(){
   if(syncing){ syncPend=true; return; }
   syncAgendado=false; syncing=true; setSync('sync');
   try{
+    const avisos=[]; let mudouDeFora=false;
     for(const t of ['clientes','veiculos','ordens','regras','usuarios','mecanicos','caixa','pecas','fornecedores']){
       const d=diffTabela(lastSnapshot[t], state[t]);
-      if(d.up.length) await apiPost('upsert',{table:t,rows:d.up});
+      if(d.up.length){
+        // Junto vai como a linha estava quando este aparelho a recebeu (_base): se outro aparelho gravou
+        // no meio tempo, o servidor junta campo a campo em vez de regravar tudo por cima.
+        const base={}; (lastSnapshot[t]||[]).forEach(r=>{ base[r.id]=r; });
+        const enviados=d.up.map(r=>deepCopy(r));
+        const resp=await apiPost('upsert',{table:t,rows:enviados.map(r=>base[r.id]?{...r,_base:base[r.id]}:r)});
+        if(aplicarRespostaUpsert(t,resp,enviados)) mudouDeFora=true;
+        (resp&&resp.conflitos||[]).forEach(c=>avisos.push(c));
+      }
       if(d.del.length) await apiPost('delete',{table:t,ids:d.del});
     }
     if(JSON.stringify(lastSnapshot.config)!==JSON.stringify(state.config)) await apiPost('config',{config:state.config});
     lastSnapshot=deepCopy(state); setSync('ok');
+    if(mudouDeFora) atualizarTelaSeLivre();
+    if(avisos.length) avisarConflitos(avisos);
   }catch(e){ setSync('erro'); }
   syncing=false;
   if(syncPend){ syncPend=false; agendarSync(); }
 }
+/* Resposta da gravação: versão nova de cada linha e os campos em que ficou o valor gravado por outro aparelho.
+   Só troca o campo se a pessoa não mexeu nele de novo enquanto a gravação ia. Devolve true se algo mudou na tela. */
+function aplicarRespostaUpsert(t,resp,enviados){ if(!resp) return false; let mudou=false;
+  const env={}; enviados.forEach(r=>{ env[r.id]=r; });
+  Object.entries(resp.versoes||{}).forEach(([id,v])=>{ const r=(state[t]||[]).find(x=>x.id===id); if(r) r.versao=v; });
+  Object.entries(resp.doServidor||{}).forEach(([id,campos])=>{ const r=(state[t]||[]).find(x=>x.id===id); if(!r) return;
+    Object.entries(campos).forEach(([c,v])=>{ if(JSON.stringify(r[c])===JSON.stringify((env[id]||{})[c])){ r[c]=v; mudou=true; } });
+    if(t==='ordens') normOrdem(r); else if(t==='clientes') normCliente(r); else if(t==='veiculos') normVeiculo(r); });
+  if(mudou) cacheSave();
+  return mudou; }
+/* Atualiza a tela com o que veio de outro aparelho, mas não enquanto a pessoa digita ou está com uma janela aberta. */
+function atualizarTelaSeLivre(){ const a=document.activeElement; const digitando=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable);
+  const janela=document.getElementById('overlay'); const aberta=janela&&janela.classList.contains('open');
+  if(!digitando&&!aberta) refreshAtual(); }
+function avisarConflitos(lista){ const nomes={status:'status',itens:'peças',maodeobra:'mão de obra',descontos:'descontos',obs_mecanico:'laudo',obs_admin:'observação',reclamacao:'reclamação',valor:'valor',data:'data',km:'KM',mecanico_id:'mecânico',pecas_prev:'peças anotadas',midias:'fotos'};
+  lista.forEach(c=>{ toast('⚠️ '+c.quem+' alterou '+(c.campos||[]).map(k=>nomes[k]||k).join(', ')+' de '+(c.rotulo||'um registro')+' ao mesmo tempo. Ficou a versão de '+c.quem+' nesse ponto; a sua está no histórico.'); clearTimeout(toastT); toastT=setTimeout(()=>document.getElementById('toast').classList.remove('show'),9000); }); }
 async function sincronizar(){
   if(!sessionStorage.getItem(AUTH_KEY)) return; // sem login o servidor não responde
   try{
@@ -2767,7 +2794,7 @@ function copiarTexto(t){ if(navigator.clipboard&&navigator.clipboard.writeText){
 /* ==================================================================
    FORM: ORDEM DE SERVIÇO
 ================================================================== */
-let osItens=[], osFixoVeiculo=null;
+let osItens=[], osFixoVeiculo=null, osEditIni=null; // osEditIni: como o editor abriu (para gravar só o que a pessoa mexeu)
 /* Editar OS → ligar a peça a uma nota/estoque. A ligação é gravada na hora, como em Notas de compra → Destinar. */
 let osFormId=null, osVinc=null;
 function podeVincularOS(){ return pode('editar')&&pode('valores')&&!ehMecRestrito(); }
@@ -3025,6 +3052,7 @@ function openOS(id, veiculoFixo){ if(!pode('editar')){ toast('Sem permissão par
   osMdo = o?(o.maodeobra||[]).map(m=>({id:uid(),desc:m.desc||'',mecanico_id:m.mecanico_id||'',valor:m.valor?String(m.valor).replace('.',','):'',
     terc:!!m.terc,prestador:m.prestador||'',custo:m.custo?String(m.custo).replace('.',','):''})) : [];
   osMecRespPrev = o?(o.mecanico_id||''):'';
+  osEditIni = o?{itens:JSON.stringify(osItens), mdo:JSON.stringify(osMdo), campos:{veiculo_id:o.veiculo_id||'', data:o.data||'', km:Number(o.km)||0, reclamacao:(o.reclamacao||'').trim(), obs_mecanico:(o.obs_mecanico||'').trim(), obs_admin:(o.obs_admin||'').trim(), mecanico_id:o.mecanico_id||''}}:null;
   let veiculoCampo;
   if(osFixoVeiculo){ const v=getVeiculo(osFixoVeiculo); const c=getCliente(v.cliente_id);
     veiculoCampo=`<div class="field"><label>Veículo</label><div class="note">${esc((c?.nome||'')+' — '+nomeVeiculo(v)+' ('+(v.placa||'')+')')}</div><input type="hidden" id="osVeiculo" value="${osFixoVeiculo}"></div>`;
@@ -3125,6 +3153,9 @@ function saveOS(id){
   const dados={veiculo_id:vid,data,km:km||0,reclamacao:val('osRec').trim(),obs_mecanico:val('osMec').trim(),obs_admin:val('osAdm').trim(),itens,maodeobra,mecanico_id:val('osMecResp')||'',
     status:antigo?osStatus(antigo):'aguardando', agenda_data:antigo?antigo.agenda_data:'', agenda_hora:antigo?antigo.agenda_hora:''};
   let osid;
+  // Editor aberto há tempo: grava só o que a pessoa mexeu aqui; o resto fica como está agora (pode ter vindo de outro aparelho).
+  if(id&&osEditIni){ if(JSON.stringify(osItens)===osEditIni.itens) delete dados.itens; if(JSON.stringify(osMdo)===osEditIni.mdo) delete dados.maodeobra;
+    Object.keys(osEditIni.campos).forEach(k=>{ if(String(dados[k]??'')===String(osEditIni.campos[k]??'')) delete dados[k]; }); }
   if(id){ Object.assign(getOS(id),dados); osid=id; } else { const novo={id:uid(),...dados,criado:Date.now()}; state.ordens.push(novo); osid=novo.id; }
   const v=getVeiculo(vid); if(km&&(!v.km_atual||km>Number(v.km_atual))) v.km_atual=km;
   const pend=osItens.filter(i=>i._pend&&(i.nome||'').trim());
@@ -4875,14 +4906,16 @@ function renderAuditoria(){ const box=document.getElementById('auditoriaBox'); i
   box.innerHTML=audAbas()+filtro+`<div class="hint" style="margin:8px 0">${lista.length} registro(s). As exclusões aparecem com barra vermelha.</div>`+(lista.length?`<div class="rows">${linhas}</div>`:emptyState('Sem registros ainda','As ações passam a ser gravadas a partir de agora.'));
 }
 /* ---- Histórico gravado pelo servidor (quem, quando, antes → depois) ---- */
-const HIST_OP={criou:['➕','Criou'],alterou:['✎','Alterou'],excluiu:['🗑️','Excluiu'],restaurou:['↩','Restaurou'],recusou:['⛔','Recusado']};
+function histCurto(v){ if(v==null||v==='') return ''; const s=typeof v==='object'?(Array.isArray(v)?v.map(x=>x&&(x.nome||x.desc)||'').filter(Boolean).join(', '):JSON.stringify(v)):String(v); return s.length>80?s.slice(0,79)+'…':s; }
+const HIST_OP={conflito:['⚠️','Alteração ao mesmo tempo'],criou:['➕','Criou'],alterou:['✎','Alterou'],excluiu:['🗑️','Excluiu'],restaurou:['↩','Restaurou'],recusou:['⛔','Recusado']};
 function histQuando(t){ const d=new Date(t||0); return fmtBR(d)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function histLinha(h,comTipo){ const op=HIST_OP[h.operacao]||['•',h.operacao]; const per=h.ate&&h.ate-h.quando>60000?(' até '+histQuando(h.ate).slice(-5)):'';
-  const cor=h.operacao==='excluiu'||h.operacao==='recusou'?'var(--red)':h.operacao==='restaurou'?'var(--green)':'';
+  const cor=h.operacao==='conflito'?'var(--amber)':h.operacao==='excluiu'||h.operacao==='recusou'?'var(--red)':h.operacao==='restaurou'?'var(--green)':'';
   const det=(h.mudancas||[]).map(m=>'<div class="s" style="margin-top:2px">'+esc(histTextoMud(m))+'</div>').join('');
   return `<div class="row" style="display:block${cor?';border-left:3px solid '+cor:''}"><div class="main"><div class="t">${op[0]} ${op[1]}${comTipo?(' '+esc((h.tipo||'').toLowerCase())+(h.rotulo?': '+esc(h.rotulo):'')):''}</div>
     <div class="s">👤 ${esc(h.quem_nome||'—')} · ${histQuando(h.quando)}${per}</div>${det}</div></div>`; }
 function histTextoMud(m){ const nome=(HIST_CAMPOS[m.campo]||m.campo); if(m.campo==='motivo') return m.para||'';
+  if('mantido' in m) return nome+': ficou '+histVal(m.campo,histCurto(m.mantido))+'; a versão gravada depois ('+histVal(m.campo,histCurto(m.descartado))+') não entrou';
   if(m.lista){ const p=[]; if(m.lista.add.length) p.push('+ '+m.lista.add.join(', ')); if(m.lista.rem.length) p.push('− '+m.lista.rem.join(', '));
     m.lista.alt.forEach(a=>p.push(a.nome+' ('+Object.entries(a.campos).map(([k,v])=>(HIST_CAMPOS[k]||k)+' '+histVal(k,v[0])+' → '+histVal(k,v[1])).join('; ')+')')); return nome+': '+p.join(' · '); }
   return nome+': '+histVal(m.campo,m.de)+' → '+histVal(m.campo,m.para); }
