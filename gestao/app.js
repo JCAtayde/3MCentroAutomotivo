@@ -260,6 +260,56 @@ function clientesParaReativar(){ const lim=reativacaoMeses(); const out=[];
   state.clientes.forEach(c=>{ const u=ultimaExecutadaCliente(c.id); if(!u) return; if(c.reativado_em){ const ru=toISO(new Date(c.reativado_em)); if(ru>=u) return; } const m=mesesDesde(u); if(m!=null && m>=lim) out.push({c,ultima:u,meses:m}); });
   return out.sort((a,b)=>b.meses-a.meses); }
 function msgLiberado(o){ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const nome=((c&&c.nome)||'').split(' ')[0]; const veic=v?nomeVeiculo(v):'seu veículo'; const placa=(v&&v.placa)||''; const t=(state.config&&state.config.msg_liberado)||CONFIG_PADRAO.msg_liberado; return t.replace(/{nome}/g,nome).replace(/{veiculo}/g,veic).replace(/{placa}/g,placa); }
+/* ---- Mensagens do dia: a fila de WhatsApp para a atendente mandar com um toque ----
+   Cada envio fica no histórico de ações ("Mensagem enviada", com a chave no detalhe) e sai da fila pelo prazo do tipo.
+   Reativação usa a marca que já existia (cliente.reativado_em). */
+const MSG_PRAZO={pronto:9999, orc:3, rev:30};
+function mensagemJaEnviada(chave,dias,agora){ const lim=(agora||Date.now())-dias*864e5;
+  return (state.logs||[]).some(l=>l.acao==='Mensagem enviada'&&String(l.detalhe||'')===chave&&(l.quando||0)>=lim); }
+function filaMensagens(hojeISO,agora){ agora=agora||Date.now(); const fila={prontos:[],orcamentos:[],revisoes:[],reativar:[]};
+  const ords=state.ordens||[];
+  // 1) carros prontos sem aviso
+  ords.filter(o=>osStatus(o)==='liberado').forEach(o=>{ const alvo=o.codigo?('OS '+o.codigo):null;
+    const avisado=mensagemJaEnviada('pronto:'+o.id,MSG_PRAZO.pronto,agora)||(alvo&&(state.logs||[]).some(l=>l.acao==='Avisou cliente — carro pronto'&&l.alvo===alvo));
+    if(!avisado) fila.prontos.push({chave:'pronto:'+o.id, o}); });
+  // 2) orçamento mandado por link, sem resposta há 2 dias ou mais
+  const porOS={}; (state.orcamentos||[]).forEach(x=>{ if(!porOS[x.ordem_id]||x.criado>porOS[x.ordem_id].criado) porOS[x.ordem_id]=x; });
+  Object.values(porOS).forEach(x=>{ const o=ords.find(y=>y.id===x.ordem_id); if(!o||osStatus(o)!=='aguardando'||x.decisao) return;
+    if(agora-(x.criado||0)<2*864e5) return; if(mensagemJaEnviada('orc:'+o.id,MSG_PRAZO.orc,agora)) return;
+    fila.orcamentos.push({chave:'orc:'+o.id, o, link:x, dias:Math.floor((agora-x.criado)/864e5)}); });
+  // 3) revisões vencidas ou vencendo nos próximos 7 dias
+  (typeof construirRetornos==='function'?construirRetornos():[]).forEach(i=>{ if(!i.veiculo||!i.regra) return;
+    if(!(i.st.tipo==='vencida'||(i.st.tipo==='proxima'&&i.st.dias<=7))) return;
+    const chave='rev:'+i.veiculo.id+':'+i.regra.id; if(mensagemJaEnviada(chave,MSG_PRAZO.rev,agora)) return; fila.revisoes.push({chave, i}); });
+  // 4) clientes sumidos (a regra de reativação já existente)
+  (typeof clientesParaReativar==='function'?clientesParaReativar():[]).slice(0,15).forEach(r=>fila.reativar.push({chave:'reat:'+r.c.id, r}));
+  fila.total=fila.prontos.length+fila.orcamentos.length+fila.revisoes.length+fila.reativar.length;
+  return fila; }
+function registrarMensagem(chave,alvo){ logAcao('Mensagem enviada', alvo||'', chave); }
+async function msgEnviar(tipo,chave,a,b){
+  if(tipo==='pronto'){ await avisarLiberado(a); registrarMensagem(chave,'Carro pronto'); }
+  else if(tipo==='orc'){ await enviarOrcamentoLink(a); registrarMensagem(chave,'Lembrete de orçamento'); }
+  else if(tipo==='rev'){ abrirZapId(a,b); registrarMensagem(chave,'Lembrete de revisão'); }
+  else if(tipo==='reat'){ contatarReativar(a); return; } // a marca é gravada quando a mensagem sai, na janela da reativação
+  salvar(); renderMensagens(); }
+function msgFeito(tipo,chave,a){ if(tipo==='reat'){ const c=getCliente(a); if(c){ c.reativado_em=Date.now(); c.atualizado=Date.now(); salvar(); } }
+  else registrarMensagem(chave,'Marcado como feito'); renderMensagens(); }
+function renderMensagens(){ const box=document.getElementById('mensagensBox'); if(!box) return;
+  if(ehMecRestrito()||!pode('editar')){ box.innerHTML='<div class="note empty-note">Sem permissão.</div>'; return; }
+  const f=filaMensagens(toISO(hoje()));
+  const linha=(tipo,chave,titulo,sub,a,b,rotulo)=>`<div class="row" style="flex-wrap:wrap;gap:8px"><div class="main"><div class="t">${titulo}</div><div class="s">${sub}</div></div>
+    <div class="acts"><button class="btn sm green" onclick='msgEnviar("${tipo}","${chave}","${a}","${b||''}")'>📲 ${rotulo||'Enviar'}</button><button class="btn sm ghost" title="Já resolvi de outro jeito" onclick='msgFeito("${tipo}","${chave}","${a}")'>Feito</button></div></div>`;
+  const veic=o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; return {v,c,txt:esc((c&&c.nome)||'—')+' · '+esc(v?nomeVeiculo(v):'')+(v&&v.placa?' · '+esc(v.placa):'')}; };
+  const grupo=(titulo,dica,itens)=>itens.length?`<div class="section-label">${titulo} <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted2)">${dica}</span></div><div class="rows">${itens.join('')}</div>`:'';
+  const h=[
+    grupo('🚗 Carro pronto — avisar o cliente','('+f.prontos.length+')',f.prontos.map(x=>{ const d=veic(x.o); return linha('pronto',x.chave,d.txt,'Liberado'+(restanteOS(x.o)>0.005&&pode('valores')?' · falta receber '+moneyFmt(restanteOS(x.o)):''),x.o.id,'','Avisar'); })),
+    grupo('📋 Orçamento sem resposta','(mandado há 2 dias ou mais)',f.orcamentos.map(x=>{ const d=veic(x.o); return linha('orc',x.chave,d.txt,'Link mandado há '+x.dias+' dia(s) · '+moneyFmt(x.link.total),x.o.id,'','Mandar de novo'); })),
+    grupo('🔧 Revisão','(vencida ou vence em até 7 dias)',f.revisoes.map(x=>{ const i=x.i; const quando=i.st.tipo==='vencida'?'venceu há '+Math.abs(i.st.dias)+' dia(s)':'vence em '+i.st.dias+' dia(s)';
+      return linha('rev',x.chave,esc((i.cliente&&i.cliente.nome)||'—')+' · '+esc(nomeVeiculo(i.veiculo))+(i.veiculo.placa?' · '+esc(i.veiculo.placa):''),esc(i.regra.nome)+' · '+quando,i.veiculo.id,i.regra.id); })),
+    grupo('💛 Cliente sumido — reativar','(sem vir há '+reativacaoMeses()+' meses ou mais)',f.reativar.map(x=>linha('reat',x.chave,esc(x.r.c.nome),'Último serviço há '+x.r.meses+' mes(es)',x.r.c.id,'','Chamar'))),
+  ].join('');
+  box.innerHTML=`<div class="hint" style="margin:0 2px 10px">${f.total?f.total+' mensagem(ns) para mandar. Toque em Enviar: o WhatsApp abre com o texto pronto. Depois de enviar, a mensagem sai da lista.':'Tudo em dia: nenhuma mensagem para mandar agora. ✅'}</div>${h}`;
+}
 /* ---- Orçamento por link: a oficina manda, o cliente aprova ou recusa pelo celular ---- */
 function podeMandarOrcamento(){ return ehAdmin()||(!ehMecRestrito()&&pode('editar')&&(pode('valores')||pode('receber'))); }
 function linksDaOS(oid){ return (state.orcamentos||[]).filter(x=>x.ordem_id===oid).sort((a,b)=>(b.criado||0)-(a.criado||0)); }
@@ -379,14 +429,14 @@ const VIEWS=[
 ];
 const TABS=['painel','ordens','clientes','financeiro','mais'];
 let histStack=[{screen:'painel',param:null}];
-function telaPai(name){ if(name==='agenda') return 'ordens'; if(['veiculos','regras','equipe','config','boletos','fornecedores','notas_compra','estoque','fiscal','relatorios','contas_pagar','auditoria','lixeira'].includes(name)) return 'mais'; if(name==='servicos') return 'painel'; return name; }
+function telaPai(name){ if(name==='agenda') return 'ordens'; if(name==='mensagens') return 'painel'; if(['veiculos','regras','equipe','config','boletos','fornecedores','notas_compra','estoque','fiscal','relatorios','contas_pagar','auditoria','lixeira'].includes(name)) return 'mais'; if(name==='servicos') return 'painel'; return name; }
 function showScreen(name){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.dataset.screen===name));
   const tabHi = TABS.includes(name)?name:telaPai(name);
   document.querySelectorAll('#topnav button,#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.go===tabHi));
 }
 const RENDER={painel:renderPainel,clientes:renderClientes,veiculos:renderVeiculos,ordens:renderOrdens,regras:renderRegras,config:carregarConfig,
-  financeiro:renderFinanceiroScreen, equipe:renderEquipe, mais:renderMais, servicos:renderServicos, boletos:renderBoletosReceber, fornecedores:renderFornecedores, notas_compra:renderNotasCompra, estoque:renderEstoque, fiscal:renderFiscal, relatorios:renderRelatorios, contas_pagar:renderContasPagar, auditoria:renderAuditoria, lixeira:renderLixeira, agenda:()=>renderAgenda(),
+  financeiro:renderFinanceiroScreen, equipe:renderEquipe, mais:renderMais, servicos:renderServicos, boletos:renderBoletosReceber, fornecedores:renderFornecedores, notas_compra:renderNotasCompra, estoque:renderEstoque, fiscal:renderFiscal, relatorios:renderRelatorios, contas_pagar:renderContasPagar, auditoria:renderAuditoria, lixeira:renderLixeira, agenda:()=>renderAgenda(), mensagens:renderMensagens,
   cliente:p=>renderClienteDet(p), veiculo:p=>renderVeiculoDet(p), os:p=>renderOsDet(p)};
 function render(screen,param,keepScroll){ const y=window.scrollY||window.pageYOffset||0; showScreen(screen); (RENDER[screen]||(()=>{}))(param); if(keepScroll){ window.scrollTo({top:y}); } else { window.scrollTo({top:0,behavior:'smooth'}); } }
 function goTab(name){ histStack=[{screen:name,param:null}]; render(name,null); }
@@ -657,14 +707,16 @@ function painelDoDiaHtml(){
     ${card(r.agendaAtrasada?'atencao':'', '📅','Agenda de hoje',r.agendaHoje.length, (agHoje||(r.agendaHoje.length?'':'nada marcado'))+(r.agendaAmanha?`${agHoje||!r.agendaHoje.length?' · ':''}amanhã: <b>${r.agendaAmanha}</b>`:'')+(r.agendaAtrasada?` · <span class="neg">${plural(r.agendaAtrasada,'atrasado','atrasados')}</span>`:''), "abrirAgenda()")}
     ${card(r.parados?'atencao':'', '⏳','Orçamentos parados',r.parados, r.parados?`há 2 dias ou mais · o mais antigo: <b>${plural(r.maisAntigoDias,'dia','dias')}</b>`:'nenhum parado', "abrirOrdensFiltro('aguardando')")}
   </div>`;
-  if(!verValores) return head+ops;
+  const nMsg=(!ehMecRestrito()&&pode('editar'))?filaMensagens(h).total:0;
+  const msgs=nMsg?`<button type="button" class="dia-card atencao" style="margin-bottom:12px;flex-direction:row;align-items:center;gap:10px;width:100%" onclick="goTab('mensagens')"><span style="font-size:var(--fs-2xl)">📲</span><span style="flex:1"><b>${nMsg} mensage${nMsg===1?'m':'ns'} para mandar hoje</b><span class="ds" style="display:block">carro pronto, orçamento sem resposta, revisão, cliente sumido</span></span><span class="al-go">Ver ›</span></button>`:'';
+  if(!verValores) return head+ops+msgs;
   const pct=r.metaMes>0?Math.round(r.faturadoMes/r.metaMes*100):0;
   const podeContas=ehGestor()||pode('valores');
   const fin=`<div class="dia-grid fin">
     ${card('', '💰','Faturado no mês',moneyFmt(r.faturadoMes), (r.metaMes>0?`meta <b>${moneyFmt(r.metaMes)}</b> · <b>${pct}%</b><span class="dbar"><i style="width:${Math.min(100,pct)}%;${pct>=100?'background:var(--green)':''}"></i></span>`:plural(r.osMes,'OS executada','OS executadas')), "goTab('relatorios')")}
     ${podeContas?card(r.vencidas?'alerta':(r.contas7?'atencao':''), '🧾','Contas até 7 dias',moneyFmt(r.totalContas7), r.contas7?plural(r.contas7,'conta','contas')+(r.vencidas?` · <span class="neg">${plural(r.vencidas,'vencida','vencidas')} (${moneyFmt(r.totalVencidas)})</span>`:''):'nada a pagar nos próximos 7 dias', "goTab('contas_pagar')"):''}
   </div>`;
-  return head+ops+fin;
+  return head+ops+msgs+fin;
 }
 /* ---- Busca única: acha cliente, carro e OS por placa, nome, telefone, CPF/CNPJ ou número da OS ---- */
 function buscarTudo(q){
