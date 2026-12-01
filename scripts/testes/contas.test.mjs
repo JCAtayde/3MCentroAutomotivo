@@ -178,16 +178,16 @@ test('Notas da OS: valor das notas bate com o total da OS', () => {
 });
 
 // ---------------------------------------------------------------- cartão: valor que cai na conta
-test('Cartão: pergunta antes de gravar taxa absurda ou líquido maior que o valor', () => {
+test('Cartão: pergunta antes de gravar taxa absurda ou líquido maior que o valor', async () => {
   const perguntas = [];
-  const g = carregar(['r2', 'moneyParse', 'moneyFmt', 'cartaoLiquidoConferido'], { confirm: (m) => { perguntas.push(m); return false; } });
-  assert.equal(g.cartaoLiquidoConferido(1360, '1.247'), true);    // taxa de 113 (8,3%) em 4x: normal, não pergunta
-  assert.equal(g.cartaoLiquidoConferido(1360, '1247,00'), true);
-  assert.equal(g.cartaoLiquidoConferido(500, ''), true);           // sem líquido = sem taxa, não pergunta
+  const g = carregar(['r2', 'moneyParse', 'moneyFmt', 'cartaoLiquidoConferido'], { perguntar: async (m) => { perguntas.push(m); return false; } });
+  assert.equal(await g.cartaoLiquidoConferido(1360, '1.247'), true);    // taxa de 113 (8,3%) em 4x: normal, não pergunta
+  assert.equal(await g.cartaoLiquidoConferido(1360, '1247,00'), true);
+  assert.equal(await g.cartaoLiquidoConferido(500, ''), true);           // sem líquido = sem taxa, não pergunta
   assert.equal(perguntas.length, 0);
-  assert.equal(g.cartaoLiquidoConferido(1360, '1,25'), false);     // o erro de agosto: cairia R$ 1,25
+  assert.equal(await g.cartaoLiquidoConferido(1360, '1,25'), false);     // o erro de agosto: cairia R$ 1,25
   assert.match(perguntas[0], /Taxa: R\$\s?1\.358,75/);
-  assert.equal(g.cartaoLiquidoConferido(100, '150'), false);       // líquido maior que o valor
+  assert.equal(await g.cartaoLiquidoConferido(100, '150'), false);       // líquido maior que o valor
   assert.equal(perguntas.length, 2);
 });
 

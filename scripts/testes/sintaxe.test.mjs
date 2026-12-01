@@ -42,3 +42,11 @@ test('Servidor: as funções da Cloudflare (functions/) estão sem erro de escri
     catch (e) { assert.fail(`${path.relative(RAIZ, p)}: ${e.message}`); }
   }
 });
+
+test('Gestão: nenhuma caixa cinza do navegador (alert, confirm, prompt); usa avisar/perguntar/pedirTexto', () => {
+  const html = fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8');
+  const achados = [...html.matchAll(/(^|[^a-zA-Z_.$])(alert|confirm|prompt)\(/g)].map(m => {
+    const linha = html.slice(0, m.index).split('\n').length; return `linha ${linha}: ${m[2]}(`;
+  });
+  assert.deepEqual(achados, []);
+});

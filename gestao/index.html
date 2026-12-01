@@ -24,6 +24,7 @@
     --amber:#F2A93B; --amber-bg:#2A2113;
     --green:#3DB07A; --green-bg:#132720;
     --blue:#5B93E0; --blue-bg:#141f2e;
+    --teal:#3FB6C4;
     --radius:14px; --radius-s:10px;
     --disp:'Rajdhani', system-ui, sans-serif;
     --body:'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -170,8 +171,8 @@
   .saldo-card .v{font-size:23px;font-weight:800;margin-top:5px}
   .saldo-card.caixa{background:linear-gradient(160deg,rgba(72,185,138,.15),rgba(72,185,138,.03));border-color:var(--green)}
   .saldo-card.caixa .v{color:var(--green)}
-  .saldo-card.banco{background:linear-gradient(160deg,rgba(125,180,230,.15),rgba(125,180,230,.03));border-color:#7db4e6}
-  .saldo-card.banco .v{color:#7db4e6}
+  .saldo-card.banco{background:linear-gradient(160deg,rgba(125,180,230,.15),rgba(125,180,230,.03));border-color:var(--blue)}
+  .saldo-card.banco .v{color:var(--blue)}
   .totline{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:9px 2px 2px;border-top:1px dashed var(--line2);margin-top:6px}
   .totline b{color:var(--txt)}
   .parc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:7px}
@@ -180,14 +181,14 @@
   .parc-row .pv-inp{width:110px;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;color:var(--txt);font-size:14px;font-weight:700;text-align:right}
   .man-tag{font-size:9px;font-weight:800;color:var(--gold);border:1px solid var(--gold);border-radius:8px;padding:1px 5px;margin-left:4px;vertical-align:middle}
   .badge.rev{border-color:#a97bd6;color:#c9a3ec;background:rgba(169,123,214,.12)}
-  .mec-chip{display:inline-block;font-size:10.5px;font-weight:700;color:var(--cyan,#3FB6C4);border:1px solid var(--cyan,#3FB6C4);background:rgba(63,182,196,.1);border-radius:10px;padding:1px 7px;vertical-align:middle;white-space:nowrap}
-  .alert-lib{background:linear-gradient(160deg,rgba(63,182,196,.16),rgba(63,182,196,.03));border:1px solid var(--cyan,#3FB6C4);border-radius:15px;padding:13px;margin-bottom:14px}
-  .alert-lib .al-head{font-weight:800;font-size:14.5px;color:var(--cyan,#3FB6C4);margin-bottom:8px}
+  .mec-chip{display:inline-block;font-size:10.5px;font-weight:700;color:var(--cyan,var(--teal));border:1px solid var(--cyan,var(--teal));background:rgba(63,182,196,.1);border-radius:10px;padding:1px 7px;vertical-align:middle;white-space:nowrap}
+  .alert-lib{background:linear-gradient(160deg,rgba(63,182,196,.16),rgba(63,182,196,.03));border:1px solid var(--cyan,var(--teal));border-radius:15px;padding:13px;margin-bottom:14px}
+  .alert-lib .al-head{font-weight:800;font-size:14.5px;color:var(--cyan,var(--teal));margin-bottom:8px}
   .alert-lib .al-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,.18);border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer}
   .alert-lib .al-row:last-child{margin-bottom:0}
   .alert-lib .al-row .t{font-weight:700;font-size:13px}.alert-lib .al-row .s{font-size:11px;color:var(--muted)}
-  .alert-lib .al-go{color:var(--cyan,#3FB6C4);font-weight:800;font-size:12px;white-space:nowrap}
-  .nav-badge{display:inline-block;min-width:16px;height:16px;line-height:16px;text-align:center;background:var(--cyan,#3FB6C4);color:#04252a;border-radius:9px;font-size:10px;font-weight:800;padding:0 4px;vertical-align:middle}
+  .alert-lib .al-go{color:var(--cyan,var(--teal));font-weight:800;font-size:12px;white-space:nowrap}
+  .nav-badge{display:inline-block;min-width:16px;height:16px;line-height:16px;text-align:center;background:var(--cyan,var(--teal));color:#04252a;border-radius:9px;font-size:10px;font-weight:800;padding:0 4px;vertical-align:middle}
   .lbl-perfil{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--gold);margin:14px 2px 8px}
   .grp-perfil{background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:2px 12px;margin-bottom:6px}
   .tog-perfil{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #1b2026;cursor:pointer;font-size:13.5px}
@@ -244,7 +245,7 @@
   .seg-chips button.on{background:var(--gold);color:#1a1206;border-color:var(--gold)}
   .card.srv{cursor:pointer}
   .badge.green{border:1px solid var(--green);color:var(--green)}
-  .badge.cyan{border:1px solid var(--cyan,#3FB6C4);color:var(--cyan,#3FB6C4)}
+  .badge.cyan{border:1px solid var(--cyan,var(--teal));color:var(--cyan,var(--teal))}
   .painel-search{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:12px 13px;margin-bottom:13px;cursor:text}
   .painel-search svg{width:17px;height:17px;stroke:var(--muted);flex:none}
   .painel-search span{color:var(--muted);font-size:13.5px}
@@ -348,8 +349,8 @@
 
   .overlay{position:fixed; inset:0; background:rgba(6,7,9,.72); backdrop-filter:blur(3px); z-index:60; display:none; align-items:flex-end; justify-content:center;}
   .overlay.open{display:flex}
-  .modal-pill{position:fixed; left:50%; transform:translateX(-50%); bottom:82px; z-index:58; background:var(--gold,#E8B23A); color:#1a1206; font-weight:800; padding:11px 18px; border-radius:24px; box-shadow:0 10px 28px rgba(0,0,0,.45); cursor:pointer; display:none; align-items:center; gap:8px; font-size:13.5px}
-  .alerta-cad{margin-top:12px; padding:12px; border:1px solid var(--amber,#E8B23A); background:rgba(232,178,58,.10); border-radius:11px; font-size:13.5px}
+  .modal-pill{position:fixed; left:50%; transform:translateX(-50%); bottom:82px; z-index:58; background:var(--gold,var(--gold)); color:#1a1206; font-weight:800; padding:11px 18px; border-radius:24px; box-shadow:0 10px 28px rgba(0,0,0,.45); cursor:pointer; display:none; align-items:center; gap:8px; font-size:13.5px}
+  .alerta-cad{margin-top:12px; padding:12px; border:1px solid var(--amber,var(--gold)); background:rgba(232,178,58,.10); border-radius:11px; font-size:13.5px}
   @media(min-width:640px){ .modal-pill{bottom:24px} }
   @media(min-width:640px){ .overlay{align-items:center; padding:20px} }
   .modal{background:var(--bg2); border:1px solid var(--line2); width:100%; max-width:580px; border-radius:18px 18px 0 0; padding:20px; max-height:92vh; overflow:auto}
@@ -365,6 +366,16 @@
   .empty svg{width:38px; height:38px; opacity:.4; margin-bottom:10px}
   .empty p{margin:0 0 4px; font-weight:600; color:var(--txt)} .empty span{font-size:13px}
   .hint{background:var(--panel2); border:1px solid var(--line); border-left:3px solid var(--gold); border-radius:8px; padding:11px 13px; font-size:13px; color:var(--muted); margin-bottom:14px} .hint b{color:var(--txt)}
+  /* Janela de aviso/pergunta do sistema: abre por cima de qualquer outra (sem fechar a que está aberta) */
+  .dlg-overlay{position:fixed; inset:0; z-index:90; background:rgba(6,7,9,.6); display:flex; align-items:center; justify-content:center; padding:20px}
+  .dlg-overlay[hidden]{display:none}
+  .dlg{background:var(--panel); border:1px solid var(--line2); border-radius:16px; width:100%; max-width:420px; padding:20px; box-shadow:0 18px 48px rgba(0,0,0,.55)}
+  .dlg h3{margin:0 0 8px; font-size:17px; display:flex; align-items:center; gap:8px}
+  .dlg .dlg-texto{color:var(--txt); font-size:14.5px; line-height:1.5; white-space:pre-line; max-height:50vh; overflow:auto}
+  .dlg input{width:100%; margin-top:12px; background:var(--bg2); border:1px solid var(--line2); border-radius:10px; padding:12px; color:var(--txt); font-size:16px}
+  .dlg input:focus{outline:none; border-color:var(--gold)}
+  .dlg .dlg-acoes{display:flex; gap:10px; justify-content:flex-end; margin-top:18px; flex-wrap:wrap}
+  .dlg.erro h3{color:var(--red)} .dlg.atencao h3{color:var(--amber)}
   .toast{position:fixed; bottom:92px; left:50%; transform:translateX(-50%) translateY(20px); background:#0b1a12; border:1px solid #1f6a45; color:#7ee2ac; padding:11px 18px; border-radius:11px; font-size:13.5px; font-weight:600; z-index:80; opacity:0; transition:.3s; pointer-events:none}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
   @media(min-width:920px){ .toast{bottom:24px} }
@@ -384,7 +395,7 @@
 .qz-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
 .qz-chip{display:inline-flex;align-items:center;gap:9px;padding:11px 15px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);cursor:pointer;font-size:14px;user-select:none;transition:border-color .15s,background .15s}
 .qz-chip input{accent-color:#e8b23a;margin:0;width:16px;height:16px;flex:none}
-.qz-chip:has(input:checked){border-color:#e8b23a;background:rgba(232,178,58,.12)}
+.qz-chip:has(input:checked){border-color:var(--gold);background:rgba(232,178,58,.12)}
 .qz-sub{color:var(--muted);font-size:12px}
   .seg{display:flex; gap:6px; margin-bottom:12px; overflow:auto}
   .seg button{flex:1; white-space:nowrap; padding:8px 10px; border-radius:9px; border:1px solid var(--line2); background:var(--panel); color:var(--txt); font-size:13px; font-weight:600; cursor:pointer}
@@ -485,10 +496,10 @@
   .arg-lbl{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em}
   .arg-lbl.tec{color:var(--gold)} .arg-lbl.gan{color:var(--green)}
   .arg-lbl.risco{color:var(--red)}
-  #leadPill{background:#E5675C;color:#fff;border:0;border-radius:20px;padding:5px 11px;font-weight:800;font-size:12.5px;cursor:pointer;align-items:center;gap:5px;flex:none}
+  #leadPill{background:var(--red);color:#fff;border:0;border-radius:20px;padding:5px 11px;font-weight:800;font-size:12.5px;cursor:pointer;align-items:center;gap:5px;flex:none}
   .lead-card{border:1px solid #4a2b2d;background:linear-gradient(180deg,rgba(229,103,92,.10),rgba(229,103,92,.03));border-radius:14px;padding:14px;margin-bottom:16px}
   .lead-head{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
-  .lead-count{background:#E5675C;color:#fff;border-radius:20px;padding:1px 9px;font-size:13px}
+  .lead-count{background:var(--red);color:#fff;border-radius:20px;padding:1px 9px;font-size:13px}
   .lead-hint{font-size:12px;color:var(--muted);margin:3px 0 10px}
   .lead-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid var(--line2);border-radius:11px;background:var(--panel);margin-bottom:8px}
   .lead-main{flex:1;min-width:160px;cursor:pointer}
@@ -728,6 +739,7 @@
 <nav class="tabbar" id="tabbar"></nav>
 <datalist id="regrasList"></datalist>
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div class="dlg-overlay" id="dlgOverlay" hidden><div class="dlg" id="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitulo" aria-describedby="dlgTexto"></div></div>
 <div id="authGate" class="auth-gate" style="display:none"></div>
 <div class="toast" id="toast"></div>
 
@@ -847,7 +859,7 @@ function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(
   setTimeout(function(){ location.replace(base+'?v='+Date.now()); }, 200); }
 function mostrarUpdate(){ if(document.getElementById('updBanner')||window.__updDismiss) return;
   const b=document.createElement('div'); b.id='updBanner';
-  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#E8B23A;color:#1a1200;padding:14px 46px 14px 16px;text-align:center;font-weight:800;cursor:pointer;box-shadow:0 -4px 16px rgba(0,0,0,.4)';
+  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:var(--gold);color:#1a1200;padding:14px 46px 14px 16px;text-align:center;font-weight:800;cursor:pointer;box-shadow:0 -4px 16px rgba(0,0,0,.4)';
   b.textContent='🔄 Nova versão disponível — toque para atualizar';
   b.onclick=function(){ atualizarApp(); };
   const x=document.createElement('div'); x.textContent='✕'; x.style.cssText='position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:18px;color:#1a1200;cursor:pointer';
@@ -1258,7 +1270,7 @@ function renderLeads(){
     const quando=c.criado?tempoDesde(c.criado):''; const semPlaca=vs.some(v=>!v.placa);
     return `<div class="lead-row">
       <div class="lead-main" onclick='go("cliente","${c.id}")'>
-        <div class="lead-t">${esc(c.nome)} ${semPlaca?'<span class="badge" style="border-color:#E5675C;color:#ff8b8b">falta placa</span>':''}</div>
+        <div class="lead-t">${esc(c.nome)} ${semPlaca?'<span class="badge" style="border-color:var(--red);color:#ff8b8b">falta placa</span>':''}</div>
         <div class="lead-s">${esc(c.telefone1||'sem telefone')} · ${esc(carro)}${quando?(' · há '+quando):''}</div></div>
       <div class="lead-acts">
         <button class="btn sm green" onclick='chamarLead("${c.id}")'>WhatsApp</button>
@@ -1538,7 +1550,7 @@ function renderClientes(){
   box.innerHTML=tabs+lista.map(c=>{ const badge=(c.tipo==='Corretiva')?'<span class="badge corr">Corretiva</span>':'<span class="badge prev">Preventiva</span>';
     const rev=ehRevenda(c)?'<span class="badge rev">🏢 REVENDA</span> ':'';
     const antigo=ehImportado(c)?' <span class="badge" style="border-color:#8a7a3a;color:#d8c078">📼 SISTEMA ANTIGO</span>':'';
-    const site=(c.obs||'').startsWith('Pré-cadastro pelo site')?' <span class="badge" style="border-color:#3E7BB6;color:#7db4e6">🌐 site</span>':'';
+    const site=(c.obs||'').startsWith('Pré-cadastro pelo site')?' <span class="badge" style="border-color:#3E7BB6;color:var(--blue)">🌐 site</span>':'';
     return `<div class="row click" onclick='go("cliente","${c.id}")'>
       <div class="main"><div class="t">${rev}${esc(c.nome)} ${badge}${antigo}${site}</div>
         <div class="s">${esc(c.telefone1||'sem WhatsApp')} · ${veiculosDe(c.id).length} ${ehRevenda(c)?'carro(s)':'veículo(s)'}</div></div>${chev()}</div>`; }).join('');
@@ -1950,7 +1962,7 @@ function renderOrdens(){
           <button class="btn sm green" onclick='avisarClienteAgenda("${o.id}")'>📲 Avisar cliente</button>
           <button class="btn sm ghost" onclick='avisarMecanicoAgenda("${o.id}")'>🔧 Avisar mecânico</button>
           <button class="btn sm gold" onclick='carroChegou("${o.id}")'>🚗 Chegou</button>
-          ${pode('editar')?`<button class="btn sm ghost" style="color:#E5675C;border-color:#E5675C" onclick='marcarFaltou("${o.id}")'>🚫 Não veio</button>`:''}</div>
+          ${pode('editar')?`<button class="btn sm ghost" style="color:var(--red);border-color:var(--red)" onclick='marcarFaltou("${o.id}")'>🚫 Não veio</button>`:''}</div>
       </div>`;
     }
     return `<div class="row click" onclick='go("os","${o.id}")'>${cab}
@@ -1959,7 +1971,7 @@ function renderOrdens(){
 /* ---- Reativação: agendados que não compareceram ---- */
 function ehFaltouPendente(o){ return osStatus(o)==='faltou' && !(o.faltou && o.faltou.resultado==='perdido'); }
 function faltasTopoBtn(base){ const n=base.filter(ehFaltouPendente).length; if(!n) return '';
-  return `<button class="btn ghost" style="width:100%;margin-bottom:10px;justify-content:center;color:#E5675C;border-color:#E5675C" onclick="setOsFiltro('faltou')">⚠️ Faltas a recuperar (${n}) ›</button>`; }
+  return `<button class="btn ghost" style="width:100%;margin-bottom:10px;justify-content:center;color:var(--red);border-color:var(--red)" onclick="setOsFiltro('faltou')">⚠️ Faltas a recuperar (${n}) ›</button>`; }
 function renderReativacao(base,q){ const box=document.getElementById('listaOrdens');
   const back=`<button class="btn ghost" style="width:100%;margin-bottom:10px;justify-content:center" onclick="setOsFiltro('agendamento')">‹ Voltar para a Agenda</button>`;
   let lista=base.filter(ehFaltouPendente).sort((a,b)=>((b.faltou&&b.faltou.em)||0)-((a.faltou&&a.faltou.em)||0));
@@ -1975,7 +1987,7 @@ function linhaReativacao(o){ const v=getVeiculo(o.veiculo_id); const c=v?getClie
     <div class="click" onclick='go("os","${o.id}")' style="display:flex;align-items:center;gap:8px">
       <div class="main"><div class="t">${esc(c?.nome||'—')} <span class="plate">${esc(v?.placa||'—')}</span></div>
         <div class="s">${v?esc(nomeVeiculo(v)):''}${quando?(' · faltou em '+quando):''}</div>
-        <div class="s" style="color:#E5675C">Motivo: ${esc(f.motivo||'—')}</div>
+        <div class="s" style="color:var(--red)">Motivo: ${esc(f.motivo||'—')}</div>
         ${prob?`<div class="s">Queixa: ${esc(prob)}</div>`:''}</div>${chev()}</div>
     <div class="form-actions" style="margin:0">
       <button class="btn sm green" onclick='zapReativacao("${o.id}")'>📲 WhatsApp</button>
@@ -2059,14 +2071,14 @@ function renderOsDet(id){
       <button class="btn green" onclick='avisarClienteAgenda("${o.id}")'>📲 Avisar cliente</button>
       <button class="btn" onclick='avisarMecanicoAgenda("${o.id}")'>🔧 Avisar mecânico</button></div>
     <div class="form-actions"><button class="btn gold" onclick='carroChegou("${o.id}")'>🚗 Carro chegou → Aguardando</button></div>
-    ${(!ehMecanico()&&pode('editar'))?`<div class="form-actions"><button class="btn sm ghost" style="color:#E5675C;border-color:#E5675C" onclick='marcarFaltou("${o.id}")'>🚫 Cliente não compareceu</button></div>`:''}
+    ${(!ehMecanico()&&pode('editar'))?`<div class="form-actions"><button class="btn sm ghost" style="color:var(--red);border-color:var(--red)" onclick='marcarFaltou("${o.id}")'>🚫 Cliente não compareceu</button></div>`:''}
     ${podeMidiaEntrada()?blocoMidias(o,'entrada',podeAddEntrada(o)):''}
     ${podeMidiaProblemas()?blocoMidias(o,'defeito',podeAddDefeito(o)):''}`; return; }
 
   // Não compareceu: recuperação da venda (reativação)
   if(st==='faltou'){ const f=o.faltou||{}; const quando=f.em?fmtBR(new Date(f.em)):'';
     box.innerHTML=head+`
-    <div class="panel" style="margin-top:8px;border-color:#E5675C"><div class="kv">
+    <div class="panel" style="margin-top:8px;border-color:var(--red)"><div class="kv">
       <span class="k">Motivo</span><span class="v">${esc(f.motivo||'—')}</span>
       ${quando?`<span class="k">Registrado em</span><span class="v">${quando}</span>`:''}</div></div>
     <div class="hint" style="margin-top:8px">Recupere a venda: chame no WhatsApp lembrando do problema do carro, remarque, ou encerre se não houver mais interesse.</div>
@@ -2384,7 +2396,7 @@ function bannerRejeicao(o,st){ if(st!=='rejeitado') return '';
   const temMotivo=(o.motivo_rejeicao||'').trim();
   const nova=o.revisada_para?getOS(o.revisada_para):null;
   if(!temMotivo && !nova) return '';
-  let h=`<div class="panel" style="margin-top:8px;border-color:#E5675C">`;
+  let h=`<div class="panel" style="margin-top:8px;border-color:var(--red)">`;
   if(temMotivo) h+=`<div class="kv"><span class="k">Motivo da rejeição</span><span class="v">${esc(o.motivo_rejeicao)}</span></div>`;
   if(nova) h+=`<div class="kv" style="margin-top:6px"><span class="k" style="color:var(--green)">↩ Revisada e autorizada</span><span class="v link" onclick='go("os","${nova.id}")'>Ver ficha revisada (Nº ${esc(nova.codigo||'')}) →</span></div>`;
   return h+`</div>`;
@@ -2434,9 +2446,9 @@ function abrirRetorno(oid){ const orig=getOS(oid); if(!orig) return;
 function retornosDe(oid){ return (state.ordens||[]).filter(o=>o.retorno_de===oid); }
 function bannerRetorno(o){
   let h='';
-  if(o.retorno_de){ const orig=getOS(o.retorno_de); h+=`<div class="alerta-cad" style="border-color:#3FB6C4;background:rgba(63,182,196,.10)">🔁 <b>Retorno de garantia</b> da OS ${orig?osCodigoCurto(orig):'—'}. O serviço original não é cobrado; cobre apenas o que for acrescentado.${orig?` <button class="btn sm ghost" style="margin-top:6px" onclick='go("os","${orig.id}")'>Ver OS original</button>`:''}</div>`; }
+  if(o.retorno_de){ const orig=getOS(o.retorno_de); h+=`<div class="alerta-cad" style="border-color:var(--teal);background:rgba(63,182,196,.10)">🔁 <b>Retorno de garantia</b> da OS ${orig?osCodigoCurto(orig):'—'}. O serviço original não é cobrado; cobre apenas o que for acrescentado.${orig?` <button class="btn sm ghost" style="margin-top:6px" onclick='go("os","${orig.id}")'>Ver OS original</button>`:''}</div>`; }
   const rets=retornosDe(o.id);
-  if(rets.length){ h+=`<div class="alerta-cad" style="border-color:#3FB6C4;background:rgba(63,182,196,.10)">🔁 Esta OS tem <b>${rets.length} retorno(s)</b> de garantia: ${rets.map(r=>`<button class="btn sm ghost" onclick='go("os","${r.id}")'>${osCodigoCurto(r)} (${faseLabel(osStatus(r))})</button>`).join(' ')}</div>`; }
+  if(rets.length){ h+=`<div class="alerta-cad" style="border-color:var(--teal);background:rgba(63,182,196,.10)">🔁 Esta OS tem <b>${rets.length} retorno(s)</b> de garantia: ${rets.map(r=>`<button class="btn sm ghost" onclick='go("os","${r.id}")'>${osCodigoCurto(r)} (${faseLabel(osStatus(r))})</button>`).join(' ')}</div>`; }
   return h;
 }
 function voltarAndamento(oid){ if(!ehAdmin()&&!pode('reabrir')){ toast('Sem permissão'); return; } const o=getOS(oid); if(!o) return; confirmar('Voltar esta OS para "Em andamento"?', function(){ o.status='andamento'; o.atualizado=Date.now(); salvar(); osFiltroStatus='andamento'; renderOsDet(oid); toast('Voltou para Em andamento'); }, 'Voltar'); }
@@ -2528,15 +2540,15 @@ function pgBolRender(){ const box=document.getElementById('pgBolLista'); if(!box
 function pgBolManual(i,v){ if(!pgBolParc[i]) return; pgBolParc[i].valor=moneyParse(v); pgBolParc[i].manual=true; pgBolRebuild(); }
 /* Cartão: a atendente calcula quanto cai na conta e digita no "líquido"; a taxa é valor − líquido.
    Se a taxa passar de 25% ou o líquido for maior que o valor, pergunta antes de gravar (caso real: "1.247" lido como R$ 1,25).
-   Usa a pergunta do navegador para não fechar a janela do pagamento com o que já foi digitado. */
-function cartaoLiquidoConferido(valor,liqTexto){ if(!String(liqTexto||'').trim()||!(valor>0)) return true; const liq=moneyParse(liqTexto);
-  if(liq>valor+0.005) return confirm('O valor que vai cair na conta ('+moneyFmt(liq)+') está MAIOR que o valor cobrado ('+moneyFmt(valor)+').\nO sistema vai gravar como sem taxa, caindo '+moneyFmt(valor)+'.\n\nEstá certo?');
+   A pergunta abre por cima da janela do pagamento, sem perder o que já foi digitado. */
+async function cartaoLiquidoConferido(valor,liqTexto){ if(!String(liqTexto||'').trim()||!(valor>0)) return true; const liq=moneyParse(liqTexto);
+  if(liq>valor+0.005) return perguntar('O valor que vai cair na conta ('+moneyFmt(liq)+') está MAIOR que o valor cobrado ('+moneyFmt(valor)+').\nO sistema vai gravar como sem taxa, caindo '+moneyFmt(valor)+'.\n\nEstá certo?',{titulo:'Confira o cartão',sim:'Está certo',nao:'Corrigir'});
   const taxa=r2(valor-liq), pct=taxa/valor*100;
-  if(pct>25) return confirm('Confira o cartão:\n\nValor cobrado: '+moneyFmt(valor)+'\nVai cair na conta: '+moneyFmt(liq)+'\nTaxa: '+moneyFmt(taxa)+' ('+pct.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%)\n\nEstá certo?');
+  if(pct>25) return perguntar('Valor cobrado: '+moneyFmt(valor)+'\nVai cair na conta: '+moneyFmt(liq)+'\nTaxa: '+moneyFmt(taxa)+' ('+pct.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%)\n\nEstá certo?',{titulo:'Confira o cartão',sim:'Está certo',nao:'Corrigir'});
   return true; }
-function salvarPagamento(oid,modo){ const o=getOS(oid); if(!o) return; const forma=val('pgForma'); const valor=moneyParse(val('pgValor'));
+async function salvarPagamento(oid,modo){ const o=getOS(oid); if(!o) return; const forma=val('pgForma'); const valor=moneyParse(val('pgValor'));
   if(!forma){ toast('Escolha a forma de pagamento'); return; }
-  if(forma==='cartao'&&!cartaoLiquidoConferido(valor,val('pgLiquido'))) return;
+  if(forma==='cartao'&&!(await cartaoLiquidoConferido(valor,val('pgLiquido')))) return;
   const liq=forma==='cartao'?(val('pgLiquido').trim()?moneyParse(val('pgLiquido')):valor):valor; const taxa=forma==='cartao'?r2(Math.max(0,valor-liq)):0;
   const cartaoTipo=forma==='cartao'?val('pgCartaoTipo'):''; const parcelas=(forma==='cartao'&&cartaoTipo==='parcelado')?(parseInt(val('pgParc'))||2):1; const data=val('pgData')||toISO(hoje());
   const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const nomeCli=(c?c.nome:'')+(v?(' — '+nomeVeiculo(v)):'');
@@ -3005,11 +3017,11 @@ function palavraParecida(a,b){ if(a===b) return 1; const c=a.length<=b.length?a:
 function semelhancaPeca(nome,texto){ const ts=tokensPeca(nome), cs=tokensPeca(texto); if(!ts.length) return 0;
   return ts.reduce((s,t)=>s+cs.reduce((m,c)=>Math.max(m,palavraParecida(t,c)),0),0)/ts.length; }
 function osVincLinha(row){ if(!podeVincularOS()) return '';
-  if(row._pend){ const p=row._pend; return `<div class="s" style="margin:0 0 8px;font-size:12px;color:#E8B23A">📦 Ao salvar a OS, sai do estoque: ${nfeQtd(p.qtde)} × ${esc(p.desc||'')} · ${p.nf?('NF '+esc(p.nf)):'sem nota'} · ${esc(p.forn||'—')} <a href="#" style="color:#e57373;margin-left:4px" onclick='event.preventDefault(); osPendTirar("${row.id}")'>tirar</a></div>`; }
+  if(row._pend){ const p=row._pend; return `<div class="s" style="margin:0 0 8px;font-size:12px;color:var(--gold)">📦 Ao salvar a OS, sai do estoque: ${nfeQtd(p.qtde)} × ${esc(p.desc||'')} · ${p.nf?('NF '+esc(p.nf)):'sem nota'} · ${esc(p.forn||'—')} <a href="#" style="color:var(--red);margin-left:4px" onclick='event.preventDefault(); osPendTirar("${row.id}")'>tirar</a></div>`; }
   if(!osFormId) return '';
   if(!row._orig||!row._orig.id) return '<div class="hint" style="margin:0 0 8px;font-size:12px">Salve a OS para buscar esta peça na nota ou no estoque.</div>';
   const q=parseInt(row.qtde)||1, ligada=itemOsVinculado(row._orig), falta=q-ligada;
-  const orig=(row._orig.origens||[]).map(x=>`<div class="s" style="font-size:12px;color:var(--muted)">🔗 ${nfeQtd(x.qtde)} × ${esc(x.descricao||'')} · ${x.nf?('NF '+esc(x.nf)):'sem nota'} · ${esc(x.fornecedor||'—')} <a href="#" style="color:#e57373;margin-left:4px" onclick='event.preventDefault(); osVincDesfazer("${row.id}","${x.destino_id}")'>desfazer</a></div>`).join('');
+  const orig=(row._orig.origens||[]).map(x=>`<div class="s" style="font-size:12px;color:var(--muted)">🔗 ${nfeQtd(x.qtde)} × ${esc(x.descricao||'')} · ${x.nf?('NF '+esc(x.nf)):'sem nota'} · ${esc(x.fornecedor||'—')} <a href="#" style="color:var(--red);margin-left:4px" onclick='event.preventDefault(); osVincDesfazer("${row.id}","${x.destino_id}")'>desfazer</a></div>`).join('');
   const aberto=osVinc&&osVinc.rowId===row.id;
   return `<div style="margin:0 0 8px">${orig}${falta>0?`<button type="button" class="btn sm ghost" onclick='osVincAbrir("${row.id}")'>${aberto?'Fechar busca':('🔗 Buscar peça em nota / estoque'+(ligada>0?(' (faltam '+nfeQtd(falta)+')'):''))}</button>`:''}<div id="vinc-${row.id}"></div></div>`; }
 async function osVincAbrir(rowId){ if(osVinc&&osVinc.rowId===rowId){ osVinc=null; renderOsItens(); return; }
@@ -3018,7 +3030,7 @@ async function osVincAbrir(rowId){ if(osVinc&&osVinc.rowId===rowId){ osVinc=null
   atual.carregando=false; if(osVinc===atual) osVincPainel(); }
 function osVincPainel(){ if(!osVinc) return; const el=document.getElementById('vinc-'+osVinc.rowId); if(!el) return;
   if(osVinc.carregando){ el.innerHTML='<div class="note" style="margin-top:6px">Buscando peças…</div>'; return; }
-  if(osVinc.erro){ el.innerHTML='<div class="note" style="margin-top:6px;color:#e57373">Não foi possível carregar as notas: '+esc(osVinc.erro)+'</div>'; return; }
+  if(osVinc.erro){ el.innerHTML='<div class="note" style="margin-top:6px;color:var(--red)">Não foi possível carregar as notas: '+esc(osVinc.erro)+'</div>'; return; }
   el.innerHTML=`<div style="margin-top:6px;padding:8px;background:var(--bg2);border:1px solid var(--line2);border-radius:10px">
     <input id="vincBusca" autocomplete="off" placeholder="Outro nome, código, fornecedor ou nº da nota" value="${esc(osVinc.filtro)}" oninput="osVinc.filtro=this.value; osVincLista()">
     <div class="hint" style="margin:6px 0">Ao ligar, grava na hora, mesmo que você cancele a edição da OS.</div><div id="vincLista"></div></div>`;
@@ -3445,7 +3457,7 @@ function renderMais(){
     if(telaLiberada('veiculos')) h+=item('🚗','Veículos','Frota dos clientes',`goTab("veiculos")`);
     if(telaLiberada('regras')) h+=item('🗓️','Tabela de Revisões','Prazos de retorno (km/meses)',`goTab("regras")`);
     if(telaLiberada('fornecedores')) h+=item('🏭','Fornecedores','Lojistas e fornecedores (CNPJ)',`goTab("fornecedores")`);
-    if(telaLiberada('fornecedores')) h+=item('🧾',alertaCompras.novas?`Notas de compra <span class="nav-badge" style="background:#D9A83E;color:#0C0E10">${alertaCompras.novas} nova${alertaCompras.novas>1?'s':''}</span>`:'Notas de compra','NF-e dos fornecedores (SEFAZ) e cadastro de peças',`goTab("notas_compra")`);
+    if(telaLiberada('fornecedores')) h+=item('🧾',alertaCompras.novas?`Notas de compra <span class="nav-badge" style="background:var(--gold);color:#0C0E10">${alertaCompras.novas} nova${alertaCompras.novas>1?'s':''}</span>`:'Notas de compra','NF-e dos fornecedores (SEFAZ) e cadastro de peças',`goTab("notas_compra")`);
     if(telaLiberada('fornecedores')) h+=item('📦','Estoque de peças','O que sobrou das compras e de onde veio',`goTab("estoque")`);
     if(telaLiberada('fornecedores')) h+=item('🧮','Fiscal','Regras das peças na nota e estimativa do Simples',`goTab("fiscal")`);
   }
@@ -3665,7 +3677,43 @@ document.getElementById('overlay').addEventListener('click',e=>{ if(e.target.id=
 document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return;
   const ask=document.getElementById('askClose'); if(ask && ask.classList.contains('open')){ askVoltar(); return; }
   if(document.getElementById('overlay').classList.contains('open')){ if(modalOpts.persist) minimizarModal(); else closeModal(); } });
-let toastT; function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2400); }
+// Mensagem rápida no rodapé: fica mais tempo quanto maior o texto (2,4 s a 8 s).
+let toastT; function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),Math.min(8000,Math.max(2400,String(m||'').length*60))); }
+/* ---- Janelas de aviso do sistema (no lugar das caixas cinza do navegador) ----
+   Abrem por cima de qualquer janela, sem fechar o que a pessoa estava preenchendo.
+   avisar(texto)                 → só OK
+   perguntar(texto, {sim, nao})  → true / false
+   pedirTexto(texto, {tipo, valor, ok}) → texto digitado, ou null se cancelar  */
+let dlgFila=Promise.resolve();
+function abrirDlg({titulo, texto, tipo, botoes, campo}){
+  const vez=dlgFila.then(()=>new Promise(resolver=>{
+    const ov=document.getElementById('dlgOverlay'), box=document.getElementById('dlg');
+    const icone={erro:'⚠️',atencao:'⚠️',info:'ℹ️'}[tipo]||'';
+    box.className='dlg '+(tipo||'');
+    box.innerHTML=`<h3 id="dlgTitulo">${icone?'<span aria-hidden="true">'+icone+'</span>':''}${esc(titulo||'Aviso')}</h3><div class="dlg-texto" id="dlgTexto">${esc(texto||'')}</div>
+      ${campo?`<input id="dlgCampo" type="${campo.tipo==='password'?'password':'text'}" autocomplete="${campo.tipo==='password'?'new-password':'off'}" value="${esc(campo.valor||'')}" ${campo.somenteLeitura?'readonly':''}>`:''}
+      <div class="dlg-acoes">${botoes.map((b,i)=>`<button type="button" class="btn ${b.classe||''}" data-i="${i}">${esc(b.rotulo)}</button>`).join('')}</div>`;
+    const anterior=document.activeElement;
+    const fechar=(valor)=>{ ov.hidden=true; box.innerHTML=''; document.removeEventListener('keydown',tecla,true); try{ if(anterior&&anterior.focus) anterior.focus(); }catch(e){} resolver(valor); };
+    const valorDo=(b)=>b.valor==='campo'?(document.getElementById('dlgCampo')||{}).value:b.valor;
+    const tecla=(e)=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); const c=botoes.find(b=>b.cancelar)||botoes[botoes.length-1]; fechar(valorDo(c)); }
+      else if(e.key==='Enter'&&!(e.target&&e.target.tagName==='BUTTON')){ e.preventDefault(); e.stopPropagation(); const p=botoes.find(b=>b.principal)||botoes[0]; fechar(valorDo(p)); }
+      else if(e.key==='Tab'){ const foc=[...box.querySelectorAll('button,input')]; const i=foc.indexOf(document.activeElement); if(e.shiftKey&&i<=0){ e.preventDefault(); foc[foc.length-1].focus(); } else if(!e.shiftKey&&i===foc.length-1){ e.preventDefault(); foc[0].focus(); } } };
+    box.querySelectorAll('.dlg-acoes button').forEach(el=>el.onclick=()=>fechar(valorDo(botoes[Number(el.dataset.i)])));
+    ov.onclick=(e)=>{ if(e.target===ov){ const c=botoes.find(b=>b.cancelar); if(c) fechar(valorDo(c)); } };
+    document.addEventListener('keydown',tecla,true);
+    ov.hidden=false;
+    const cmp=document.getElementById('dlgCampo'); if(cmp){ cmp.focus(); cmp.select(); } else { const p=box.querySelector('.dlg-acoes button.gold,.dlg-acoes button.green,.dlg-acoes button.danger')||box.querySelector('.dlg-acoes button'); if(p) p.focus(); }
+  }));
+  dlgFila=vez.catch(()=>{}); return vez;
+}
+function avisar(texto, opc){ opc=opc||{}; const tipo=opc.tipo||(/^(Não foi possível|Erro|Falha|Usuário criado, mas|Funcionário salvo, mas)/i.test(String(texto||''))?'erro':'info');
+  return abrirDlg({titulo:opc.titulo||(tipo==='erro'?'Não deu certo':'Aviso'), texto, tipo, botoes:[{rotulo:'OK', classe:'gold', valor:true, principal:true, cancelar:true}]}); }
+function perguntar(texto, opc){ opc=opc||{};
+  return abrirDlg({titulo:opc.titulo||'Confirme', texto, tipo:opc.tipo||'atencao', botoes:[{rotulo:opc.nao||'Voltar', classe:'ghost', valor:false, cancelar:true},{rotulo:opc.sim||'Confirmar', classe:opc.perigo?'danger':'gold', valor:true, principal:true}]}); }
+function pedirTexto(texto, opc){ opc=opc||{};
+  return abrirDlg({titulo:opc.titulo||'Informe', texto, tipo:'info', campo:{tipo:opc.tipo, valor:opc.valor, somenteLeitura:opc.somenteLeitura},
+    botoes:opc.somenteLeitura?[{rotulo:'Fechar', classe:'gold', valor:null, principal:true, cancelar:true}]:[{rotulo:'Cancelar', classe:'ghost', valor:null, cancelar:true},{rotulo:opc.ok||'OK', classe:'gold', valor:'campo', principal:true}]}); }
 
 /* ==================================================================
    CONTROLE DE CAIXA (entradas / saídas)
@@ -3768,27 +3816,27 @@ function alertaCertificadoHtml(){
 }
 function alertaComprasHtml(){
   const a=alertaCompras; if(!a.novas||!telaLiberada('fornecedores')) return '';
-  return `<div class="alert-lib" style="border-color:#D9A83E"><div class="al-head" style="color:#D9A83E">🧾${a.novas===1?'Chegou 1 nota de compra nova':'Chegaram '+a.novas+' notas de compra novas'} da SEFAZ</div>`+
+  return `<div class="alert-lib" style="border-color:var(--gold)"><div class="al-head" style="color:var(--gold)">🧾${a.novas===1?'Chegou 1 nota de compra nova':'Chegaram '+a.novas+' notas de compra novas'} da SEFAZ</div>`+
     a.lista.map(n=>`<div class="al-row" onclick='abrirNotaPorChave("${n.chave}")'><div><div class="t">${esc(n.nome_emit||'Fornecedor')}</div>
       <div class="s">${n.numero?('NF '+esc(n.numero)+' · '):''}${nfeFmtData(n.dh_emi)} · ${moneyFmt(n.valor)}${n.status==='resumo'?' · aguardando os itens':''}</div></div><span class="chev">›</span></div>`).join('')+
-    `<div class="al-row" onclick='nfeSoNovas=true; goTab("notas_compra")'><div><div class="t" style="color:#D9A83E">Conferir ${a.novas>a.lista.length?('todas as '+a.novas):''} em Notas de compra →</div></div></div></div>`;
+    `<div class="al-row" onclick='nfeSoNovas=true; goTab("notas_compra")'><div><div class="t" style="color:var(--gold)">Conferir ${a.novas>a.lista.length?('todas as '+a.novas):''} em Notas de compra →</div></div></div></div>`;
 }
 async function conferirTodasCompras(){
   confirmar('Marcar todas as notas novas como conferidas?', async()=>{
-    try{ await fiscalPost('conferir',{todas:true}); logAcao('Marcou notas de compra como conferidas','',''); await carregarNotasCompra(); renderNotasCompra(); atualizarAlertaCompras(); }catch(e){ alert(e.message); } });
+    try{ await fiscalPost('conferir',{todas:true}); logAcao('Marcou notas de compra como conferidas','',''); await carregarNotasCompra(); renderNotasCompra(); atualizarAlertaCompras(); }catch(e){ avisar(e.message,{tipo:'erro'}); } });
 }
 
 // Ciência recusada por prazo (mais de 10 dias): a SEFAZ não libera mais o XML completo.
 function nfeSoResumo(n){ return n.status==='resumo'&&!n.manifestado&&/^596/.test(n.manifesto_msg||''); }
 function nfeStatusTag(n){
-  return (n.nova?'<span class="badge" style="color:#0C0E10;background:#D9A83E;border-color:#D9A83E">NOVA</span> ':'')+nfeStatusTagBase(n);
+  return (n.nova?'<span class="badge" style="color:#0C0E10;background:var(--gold);border-color:var(--gold)">NOVA</span> ':'')+nfeStatusTagBase(n);
 }
 function nfeStatusTagBase(n){
-  if(n.status==='cancelada') return '<span class="badge" style="color:#e57373;border-color:#e57373">Cancelada</span>';
-  if(n.status==='manual') return '<span class="badge" style="color:#9AA3AF;border-color:#9AA3AF">Sem nota</span>';
-  if(nfeSoResumo(n)) return '<span class="badge" style="color:#9AA3AF;border-color:#9AA3AF">Só resumo</span>';
-  if(n.status==='completa') return '<span class="badge" style="color:#81c784;border-color:#81c784">Completa</span>';
-  return '<span class="badge" style="color:#D9A83E;border-color:#D9A83E">'+(n.manifestado?'Aguardando XML':'Resumo')+'</span>';
+  if(n.status==='cancelada') return '<span class="badge" style="color:var(--red);border-color:var(--red)">Cancelada</span>';
+  if(n.status==='manual') return '<span class="badge" style="color:var(--muted);border-color:var(--muted)">Sem nota</span>';
+  if(nfeSoResumo(n)) return '<span class="badge" style="color:var(--muted);border-color:var(--muted)">Só resumo</span>';
+  if(n.status==='completa') return '<span class="badge" style="color:var(--green);border-color:var(--green)">Completa</span>';
+  return '<span class="badge" style="color:var(--gold);border-color:var(--gold)">'+(n.manifestado?'Aguardando XML':'Resumo')+'</span>';
 }
 async function carregarNotasCompra(){
   const r=await fetch(API_FISCAL+'/notas',{headers:{accept:'application/json'}});
@@ -3863,8 +3911,8 @@ function renderNotasCompra(){
   const nNovas=notas.filter(n=>n.nova).length;
   if(!nNovas) nfeSoNovas=false; // sem nota nova o filtro some da tela — não pode ficar ligado escondido
   box.innerHTML=`<div class="note" style="margin:0 16px 12px">${info}${infoAuto}</div>
-    ${nNovas?`<div class="note" style="margin:0 16px 12px;white-space:normal;border-color:#D9A83E">🧾 <b>${nNovas} nota(s) de compra nova(s)</b> para conferir: abra cada uma (marcadas com <b>NOVA</b>).
-      ${pode('editar')?`<a href="#" style="color:#D9A83E;margin-left:6px" onclick="event.preventDefault(); conferirTodasCompras()">Marcar todas como conferidas</a>`:''}</div>`:''}
+    ${nNovas?`<div class="note" style="margin:0 16px 12px;white-space:normal;border-color:var(--gold)">🧾 <b>${nNovas} nota(s) de compra nova(s)</b> para conferir: abra cada uma (marcadas com <b>NOVA</b>).
+      ${pode('editar')?`<a href="#" style="color:var(--gold);margin-left:6px" onclick="event.preventDefault(); conferirTodasCompras()">Marcar todas como conferidas</a>`:''}</div>`:''}
     <div class="section-label"><span>Notas (${notas.length})</span><span>
       ${ehAdmin()?'<button class="btn sm" onclick="diagnosticoFiscal()">Diagnóstico</button> ':''}
       ${pode('editar')?'<button class="btn sm" onclick="abrirEntradaManual()">+ Sem nota</button> ':''}
@@ -3889,9 +3937,9 @@ function desenharListaNotas(){
     return [n.nome_emit,n.numero,n.cnpj_emit].some(v=>String(v||'').toLowerCase().includes(q))
       || n.itens.some(i=>[i.descricao,i.codigo,i.peca_codigo].some(v=>String(v||'').toLowerCase().includes(q)));
   });
-  const linhaItem=(i,n)=>{ if(Number(n.devolucao_forn)) return `<div class="s"><b>${nfeQtd(i.qtde)} ${esc(i.unidade||'un')}</b> · ${esc(i.descricao)} <span style="color:#9AA3AF">↩ voltou ao fornecedor</span></div>`;
+  const linhaItem=(i,n)=>{ if(Number(n.devolucao_forn)) return `<div class="s"><b>${nfeQtd(i.qtde)} ${esc(i.unidade||'un')}</b> · ${esc(i.descricao)} <span style="color:var(--muted)">↩ voltou ao fornecedor</span></div>`;
     const dev=Number(i.devolvido)||0, usados=(Number(i.qtde)||0)-(Number(i.saldo)||0)-dev;
-    const marca=(dev>0?`<span style="color:#9AA3AF">↩ ${nfeQtd(dev)} devolvido${dev>1?'s':''}</span> `:'')+(i.saldo<=0&&usados<=0?'':i.saldo<=0?'<span style="color:var(--green)">✓ na OS</span>':(usados>0?`<span style="color:var(--green)">✓ ${nfeQtd(usados)} na OS</span> · <span style="color:#D9A83E">${nfeQtd(i.saldo)} ${n.historico?'sem OS':'no estoque'}</span>`:''));
+    const marca=(dev>0?`<span style="color:var(--muted)">↩ ${nfeQtd(dev)} devolvido${dev>1?'s':''}</span> `:'')+(i.saldo<=0&&usados<=0?'':i.saldo<=0?'<span style="color:var(--green)">✓ na OS</span>':(usados>0?`<span style="color:var(--green)">✓ ${nfeQtd(usados)} na OS</span> · <span style="color:var(--gold)">${nfeQtd(i.saldo)} ${n.historico?'sem OS':'no estoque'}</span>`:''));
     const destaque=q&&String(i.descricao||'').toLowerCase().includes(q)?'font-weight:700;color:var(--txt)':'';
     return `<div class="s" style="${destaque}"><b>${nfeQtd(i.qtde)} ${esc(i.unidade||'un')}</b> · ${esc(i.descricao)} ${marca}</div>`; };
   el.innerHTML=notas.length?notas.map(n=>{ const its=n.itens; const mostra=q?its.filter(i=>String(i.descricao||'').toLowerCase().includes(q)).concat(its.filter(i=>!String(i.descricao||'').toLowerCase().includes(q))):its;
@@ -3918,8 +3966,8 @@ async function buscarNotasSefaz(){
     }
     logAcao('Buscou notas de compra na SEFAZ', '', tot.completas+' completas, '+tot.ciencias+' ciências, '+tot.pecas_novas+' peças novas');
     toast(`SEFAZ: ${tot.resumos+tot.completas} documentos · ${tot.pecas_novas} peças novas`);
-    if(avisos.length) alert('Avisos da SEFAZ:\n\n'+avisos.slice(0,15).join('\n'));
-  }catch(e){ alert('Não foi possível buscar as notas:\n'+e.message); }
+    if(avisos.length) avisar('Avisos da SEFAZ:\n\n'+avisos.slice(0,15).join('\n'));
+  }catch(e){ avisar('Não foi possível buscar as notas:\n'+e.message); }
   notasCompraBusy=false;
   try{ await carregarNotasCompra(); }catch(e){}
   if(tot.pecas_novas) sincronizar();
@@ -3928,7 +3976,7 @@ async function buscarNotasSefaz(){
 async function diagnosticoFiscal(){
   toast('Conferindo certificado e SEFAZ…');
   try{ const r=await fetch(API_FISCAL+'/diagnostico',{method:'POST'}); const d=await r.json(); openModal('<h3>Diagnóstico da ponte fiscal</h3><pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:60vh;overflow:auto;background:var(--panel,#111);padding:10px;border-radius:8px">'+esc(JSON.stringify(d,null,2))+'</pre><div class="form-actions"><button class="btn" onclick="closeModal()">Fechar</button></div>'); }
-  catch(e){ alert('Erro: '+e.message); }
+  catch(e){ avisar('Erro: '+e.message); }
 }
 function nfeQtd(n){ return (Number(n)||0).toLocaleString('pt-BR',{maximumFractionDigits:3}); }
 function nfeOsRotulo(o){ if(!o) return 'OS removida'; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
@@ -3944,33 +3992,33 @@ function openNotaCompra(chave){
   const itens=n.itens.map(i=>{
     const dests=(i.destinos||[]).map(d=>{ const o=getOS(d.ordem_id); const it=o&&(o.itens||[]).find(x=>x.id===d.os_item_id);
       return `<div style="font-size:12px;margin-top:3px;color:var(--green)">→ ${nfeQtd(d.qtde)} para ${esc(nfeOsRotulo(o))}${it?(' · '+esc(it.nome)):''}
-        ${pode('editar')?`<a href="#" style="color:#e57373;margin-left:6px" onclick='desfazerDestino(event,"${chave}","${d.id}")'>desfazer</a>`:''}</div>`; }).join('');
+        ${pode('editar')?`<a href="#" style="color:var(--red);margin-left:6px" onclick='desfazerDestino(event,"${chave}","${d.id}")'>desfazer</a>`:''}</div>`; }).join('');
     const dev=Number(i.devolvido)||0, naOS=retForn?0:(Number(i.qtde)||0)-(Number(i.saldo)||0)-dev;
-    const devForn=(i.devolvido_forn||[]).map(x=>`<div style="font-size:12px;margin-top:3px;color:#9AA3AF">↩ ${nfeQtd(x.qtde)} devolvida${x.qtde>1?'s':''} pelo fornecedor na <a href="#" style="color:#D9A83E" onclick='event.preventDefault();openNotaCompra("${x.chave}")'>NF ${esc(x.numero||'')}</a></div>`).join('');
+    const devForn=(i.devolvido_forn||[]).map(x=>`<div style="font-size:12px;margin-top:3px;color:var(--muted)">↩ ${nfeQtd(x.qtde)} devolvida${x.qtde>1?'s':''} pelo fornecedor na <a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${x.chave}")'>NF ${esc(x.numero||'')}</a></div>`).join('');
     const devProprio=dev-(i.devolvido_forn||[]).reduce((s,x)=>s+(Number(x.qtde)||0),0);
-    const saldoTxt=retForn?'<span style="color:#9AA3AF">↩ voltou ao fornecedor (não está no estoque)</span>':(devProprio>0?`<span style="color:#9AA3AF">↩ ${nfeQtd(devProprio)} ${esc(i.unidade||'')} devolvido ao fornecedor</span>${i.saldo>0||naOS>0?' · ':''}`:'')
-      +(i.saldo>0?(n.historico?'':`<span style="color:#D9A83E">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque</span>`):(naOS>0?'<span style="color:var(--green)">tudo destinado</span>':''));
+    const saldoTxt=retForn?'<span style="color:var(--muted)">↩ voltou ao fornecedor (não está no estoque)</span>':(devProprio>0?`<span style="color:var(--muted)">↩ ${nfeQtd(devProprio)} ${esc(i.unidade||'')} devolvido ao fornecedor</span>${i.saldo>0||naOS>0?' · ':''}`:'')
+      +(i.saldo>0?(n.historico?'':`<span style="color:var(--gold)">${nfeQtd(i.saldo)} ${esc(i.unidade||'')} no estoque</span>`):(naOS>0?'<span style="color:var(--green)">tudo destinado</span>':''));
     return `<div class="row" style="display:block"><div style="display:flex;gap:8px;align-items:flex-start"><div class="main" style="flex:1">
       <div class="t">${esc(i.descricao)}</div>
       <div style="font-size:15px;margin:4px 0"><b>Quantidade: ${nfeQtd(i.qtde)} ${esc(i.unidade||'un')}</b>${(i.destinos||[]).length?` · <span style="color:var(--green)">${i.saldo>0||dev>0?('✓ '+nfeQtd(naOS)+' na OS'):'✓ todas já na OS'}</span>`:''}</div>
       <div class="s">${i.peca_codigo?('<b>'+esc(i.peca_codigo)+'</b> · '):''}${nfeComposicaoCusto(i)} · NCM ${esc(i.ncm||'—')} · cód. forn. ${esc(i.codigo||'—')}</div>
-      ${i.regra?`<div class="s">Na venda: <b>CFOP ${esc(i.regra.cfop)} · CSOSN ${esc(i.regra.csosn)} · PIS/Cofins ${esc(i.regra.pis_cst)}</b>${i.regra.conferir?' <span style="color:#E8B23A">⚠ conferir</span>':''}</div>`:''}
+      ${i.regra?`<div class="s">Na venda: <b>CFOP ${esc(i.regra.cfop)} · CSOSN ${esc(i.regra.csosn)} · PIS/Cofins ${esc(i.regra.pis_cst)}</b>${i.regra.conferir?' <span style="color:var(--gold)">⚠ conferir</span>':''}</div>`:''}
       <div class="s">${saldoTxt}</div>${devForn}${dests}</div>
       ${podeDest&&i.saldo>0?`<button class="btn sm gold" onclick='abrirDestino("${chave}","${i.id}")'>Destinar</button>`:''}</div></div>`; }).join('');
   openModal(`<h3 id="nfeDet" data-chave="${esc(chave)}">${manual?'🧾 Compra sem nota · ':''}${esc(n.nome_emit||'Nota de compra')}</h3>
     ${manual?`<div class="note">Data: ${nfeFmtData(n.dh_emi)} · Total ${moneyFmt(n.valor)}${n.cnpj_emit?('\nCNPJ/CPF '+esc(n.cnpj_emit)):''}${n.obs?('\n'+esc(n.obs)):''}</div>${n.comprovante?`<a href="/gestao/api/midia/${esc(n.comprovante)}" target="_blank"><img src="/gestao/api/midia/${esc(n.comprovante)}" style="max-width:100%;max-height:220px;border-radius:8px;margin-top:8px"></a>`:''}`:`<div class="note">${n.numero?('NF '+esc(n.numero)+' série '+esc(n.serie||'')+'\n'):''}Emissão: ${nfeFmtData(n.dh_emi)} · Total ${moneyFmt(n.valor)}
 CNPJ ${esc(n.cnpj_emit||'')}
 Chave: ${esc(n.chave)}${n.manifesto_msg?('\nCiência: '+esc(n.manifesto_msg)):''}</div>`}
-    ${retForn?`<div class="note" style="margin-top:8px;white-space:normal">↩ <b>Devolução feita pelo fornecedor</b>: é a nota de entrada dele, não uma compra. Não conta no estoque.${n.ref_chave&&n.ref_numero?` As peças saíram da <a href="#" style="color:#D9A83E" onclick='event.preventDefault();openNotaCompra("${n.ref_chave}")'>NF ${esc(n.ref_numero)}</a>.`:(n.ref_chave?' A nota de compra referenciada não está no sistema.':' Não achei a nota de compra dessas peças.')}</div>`
+    ${retForn?`<div class="note" style="margin-top:8px;white-space:normal">↩ <b>Devolução feita pelo fornecedor</b>: é a nota de entrada dele, não uma compra. Não conta no estoque.${n.ref_chave&&n.ref_numero?` As peças saíram da <a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${n.ref_chave}")'>NF ${esc(n.ref_numero)}</a>.`:(n.ref_chave?' A nota de compra referenciada não está no sistema.':' Não achei a nota de compra dessas peças.')}</div>`
     :n.status==='completa'?`<div class="note" style="margin-top:8px">${n.historico
       ?'📁 <b>Só histórico</b>: não soma no estoque. Ainda dá para ligar as peças às OS (rastreio e garantia).'
-      :'📦 <b>Conta no estoque</b>: o que não for destinado a uma OS fica no estoque.'}${pode('editar')?`<br><a href="#" style="color:#D9A83E" onclick='alternarHistorico(event,"${chave}",${n.historico?0:1})'>${n.historico?'Passar a contar no estoque':'Marcar como só histórico'}</a>`:''}</div>`:''}
+      :'📦 <b>Conta no estoque</b>: o que não for destinado a uma OS fica no estoque.'}${pode('editar')?`<br><a href="#" style="color:var(--gold)" onclick='alternarHistorico(event,"${chave}",${n.historico?0:1})'>${n.historico?'Passar a contar no estoque':'Marcar como só histórico'}</a>`:''}</div>`:''}
     ${itens?`<div class="rows" style="margin-top:10px">${itens}</div>`
       :nfeSoResumo(n)?'<div class="note" style="margin-top:10px">📄 <b>Só resumo.</b> A SEFAZ só libera a nota completa (com os itens) quando a ciência é feita em até 10 dias da emissão, e esta nota já passou do prazo. Ficam guardados o fornecedor, a data e o valor. Se precisar dos itens, peça o XML ao fornecedor ou ao contador.</div>'
       :'<div class="note" style="margin-top:10px">Os itens aparecem quando a SEFAZ liberar o XML completo (alguns minutos depois da ciência). Toque em “Buscar na SEFAZ” mais tarde.</div>'}
-    ${(n.devolucoes_forn||[]).length?`<div class="note" style="margin-top:8px;white-space:normal">↩ O fornecedor já emitiu nota de devolução de peças desta compra: ${n.devolucoes_forn.map(d=>`<a href="#" style="color:#D9A83E" onclick='event.preventDefault();openNotaCompra("${d.chave}")'>NF ${esc(d.numero||'')}</a>`).join(', ')}. Essas peças já saíram do saldo.</div>`:''}
+    ${(n.devolucoes_forn||[]).length?`<div class="note" style="margin-top:8px;white-space:normal">↩ O fornecedor já emitiu nota de devolução de peças desta compra: ${n.devolucoes_forn.map(d=>`<a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${d.chave}")'>NF ${esc(d.numero||'')}</a>`).join(', ')}. Essas peças já saíram do saldo.</div>`:''}
     ${nfeDevolucoesHtml(n)}
-    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${n.status==='completa'&&pode('editar')&&n.itens.some(i=>i.saldo>0)?`<button class="btn gold" onclick='abrirDevolucao("${chave}")'>↩ Devolver itens</button>`:''}${n.status==='completa'?`<a class="btn" href="${API_FISCAL}/xml?chave=${n.chave}">Baixar XML</a>`:''}${manual&&pode('editar')&&!n.itens.some(i=>(i.destinos||[]).length)?`<button class="btn" style="color:#e57373" onclick='excluirEntradaManual("${chave}")'>Excluir</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`);
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${n.status==='completa'&&pode('editar')&&n.itens.some(i=>i.saldo>0)?`<button class="btn gold" onclick='abrirDevolucao("${chave}")'>↩ Devolver itens</button>`:''}${n.status==='completa'?`<a class="btn" href="${API_FISCAL}/xml?chave=${n.chave}">Baixar XML</a>`:''}${manual&&pode('editar')&&!n.itens.some(i=>(i.destinos||[]).length)?`<button class="btn" style="color:var(--red)" onclick='excluirEntradaManual("${chave}")'>Excluir</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`);
 }
 /* Devolução ao fornecedor: NF-e de devolução (finalidade 4) de parte dos itens de uma nota de compra. */
 function nfeDevolucoesHtml(n){
@@ -3980,12 +4028,12 @@ function nfeDevolucoesHtml(n){
     <div class="s">${moneyFmt(d.valor)} · ${d.dh_emi?new Date(d.dh_emi).toLocaleString('pt-BR'):''}${d.quem?(' · '+esc(d.quem)):''}</div>
     <div class="s">${(d.itens||[]).map(x=>esc(nfeQtd(x.qtde)+' × '+(x.descricao||'')+' (CFOP '+x.cfop+')')).join('<br>')}</div>
     ${d.motivo?`<div class="s">Motivo: ${esc(d.motivo)}</div>`:''}
-    ${d.status==='rejeitada'?`<div class="s" style="color:#E5675C">SEFAZ: ${esc(d.cstat||'')} ${esc(d.xmotivo||'')}</div>`:''}
+    ${d.status==='rejeitada'?`<div class="s" style="color:var(--red)">SEFAZ: ${esc(d.cstat||'')} ${esc(d.xmotivo||'')}</div>`:''}
     ${d.status==='cancelada'?`<div class="s">Cancelada: ${esc(d.cancel_just||'')} — as peças voltaram para a nota</div>`:''}
-    ${Number(d.tp_amb)!==1&&d.status==='autorizada'?'<div class="s" style="color:#E8B23A">Teste: não mexe no estoque</div>':''}</div>
+    ${Number(d.tp_amb)!==1&&d.status==='autorizada'?'<div class="s" style="color:var(--gold)">Teste: não mexe no estoque</div>':''}</div>
     ${d.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/danfe?id=${d.id}">📄 DANFE / PDF</a>
       <a class="btn sm ghost" href="${API_FISCAL}/xml_saida?id=${d.id}">⬇️ XML</a>
-      ${d.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:#E5675C" onclick='cancelarNotaSaida("${d.id}","")'>Cancelar devolução</button>`:''}</div>`:''}</div>`).join('')}</div></div>`;
+      ${d.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNotaSaida("${d.id}","")'>Cancelar devolução</button>`:''}</div>`:''}</div>`).join('')}</div></div>`;
 }
 // Sugestão do CFOP: com substituição tributária na compra → 5411; sem → 5202 (o servidor troca 5→6 se o fornecedor for de fora).
 function cfopDevolucaoSug(i){ const st=['10','30','60','70','201','202','203','500'].includes(String(i.icms_cst||''))||['5401','5403','5405','6401','6403','6404','5655','6655','5656','6656'].includes(String(i.cfop||''));
@@ -4005,7 +4053,7 @@ async function abrirDevolucao(chave){
       <div class="s">${nfeComposicaoCusto(i)} · cód. forn. ${esc(i.codigo||'—')}</div>
       <div style="display:flex;gap:8px;align-items:flex-end;margin-top:6px;flex-wrap:wrap">
         <div class="field" style="margin:0;width:110px"><label>Devolver</label><input id="dv-${i.id}" inputmode="decimal" value="0" oninput="devolucaoTotal('${chave}')"></div>
-        <a href="#" class="s" style="color:#D9A83E;margin-bottom:10px" onclick="event.preventDefault();document.getElementById('dv-${i.id}').value='${nfeQtd(i.saldo)}';devolucaoTotal('${chave}')">todas (${nfeQtd(i.saldo)} ${esc(i.unidade||'')})</a>
+        <a href="#" class="s" style="color:var(--gold);margin-bottom:10px" onclick="event.preventDefault();document.getElementById('dv-${i.id}').value='${nfeQtd(i.saldo)}';devolucaoTotal('${chave}')">todas (${nfeQtd(i.saldo)} ${esc(i.unidade||'')})</a>
         <div class="field" style="margin:0;min-width:180px"><label>CFOP</label><select id="dvc-${i.id}">${[['5202','5202 — sem ST'],['5411','5411 — com ST']].map(([v,t])=>`<option value="${v}" ${cfopDevolucaoSug(i)===v?'selected':''}>${t}</option>`).join('')}</select></div>
       </div></div></div>`).join('')}</div>
     <div class="field" style="margin-top:10px"><label>Motivo</label><input id="dvMotivo" value="Mercadoria enviada errada"></div>
@@ -4025,8 +4073,8 @@ function devolucaoTotal(chave){ const el=document.getElementById('dvTotal'); if(
 async function emitirDevolucao(chave){
   const n=((notasCompra&&notasCompra.notas)||[]).find(x=>x.chave===chave); if(!n) return;
   const ls=devolucaoLinhas(chave);
-  if(!ls.length){ alert('Escolha a quantidade de ao menos uma peça.'); return; }
-  const passou=ls.find(l=>l.q>l.i.saldo+1e-9); if(passou){ alert(`"${passou.i.descricao}": só restam ${nfeQtd(passou.i.saldo)} nesta nota.`); return; }
+  if(!ls.length){ avisar('Escolha a quantidade de ao menos uma peça.'); return; }
+  const passou=ls.find(l=>l.q>l.i.saldo+1e-9); if(passou){ avisar(`"${passou.i.descricao}": só restam ${nfeQtd(passou.i.saldo)} nesta nota.`); return; }
   const motivo=val('dvMotivo');
   const enviar=async()=>{ const b=document.getElementById('dvOk'); if(b){ b.disabled=true; b.textContent='Enviando para a SEFAZ…'; }
     try{
@@ -4039,11 +4087,11 @@ async function emitirDevolucao(chave){
           <div class="note" style="white-space:normal;margin-top:8px">${r.tpAmb===1?'As peças devolvidas saíram do estoque. Mande o DANFE (PDF) e o XML para o fornecedor junto com as peças.':'Teste: o estoque não mudou.'}</div>
           <div class="form-actions"><a class="btn gold" target="_blank" href="${API_FISCAL}/danfe?id=${r.id}">📄 Abrir DANFE / PDF</a><a class="btn" href="${API_FISCAL}/xml_saida?id=${r.id}">⬇️ XML</a><button class="btn" onclick='openNotaCompra("${chave}")'>Voltar à nota</button></div>`);
       } else {
-        openModal(`<h3>A SEFAZ recusou a devolução</h3><div class="note" style="white-space:normal;border-color:#E5675C"><b>${esc(r.cStat||'')}</b> ${esc(r.xMotivo||'')}</div>
+        openModal(`<h3>A SEFAZ recusou a devolução</h3><div class="note" style="white-space:normal;border-color:var(--red)"><b>${esc(r.cStat||'')}</b> ${esc(r.xMotivo||'')}</div>
           <div class="note" style="white-space:normal">Nada foi emitido e o estoque não mudou${r.aviso?(' — '+esc(r.aviso)):''}. Se não souber o que fazer, me mande esta mensagem.</div>
           <div class="form-actions"><button class="btn gold" onclick='abrirDevolucao("${chave}")'>Voltar e corrigir</button><button class="btn" onclick="closeModal()">Fechar</button></div>`);
       }
-    }catch(e){ if(b){ b.disabled=false; b.textContent='Tentar de novo'; } alert('Não foi possível emitir a devolução:\n'+e.message); }
+    }catch(e){ if(b){ b.disabled=false; b.textContent='Tentar de novo'; } avisar('Não foi possível emitir a devolução:\n'+e.message); }
   };
   if(emissaoCfg&&emissaoCfg.tpAmb===1) confirmar(`Emitir a NF-e de devolução de ${ls.length} peça${ls.length>1?'s':''} para ${n.nome_emit||'o fornecedor'}?\n\nÉ nota fiscal de verdade e as peças saem do estoque.`, enviar, 'Emitir', 'gold');
   else enviar();
@@ -4053,7 +4101,7 @@ async function fiscalPost(acao,body){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||('http '+r.status)); return d;
 }
 async function alternarHistorico(ev,chave,valor){ ev.preventDefault();
-  try{ await fiscalPost('historico',{chave,valor}); await carregarNotasCompra(); openNotaCompra(chave); renderNotasCompra(); }catch(e){ alert(e.message); } }
+  try{ await fiscalPost('historico',{chave,valor}); await carregarNotasCompra(); openNotaCompra(chave); renderNotasCompra(); }catch(e){ avisar(e.message,{tipo:'erro'}); } }
 
 /* Destinar: liga parte de um item da nota a um item (peça) de uma OS. */
 let destinoCtx=null;
@@ -4134,7 +4182,7 @@ async function confirmarDestino(){
     // Volta já para a nota (saldo atualizado aqui mesmo) para ligar a próxima peça.
     openNotaCompra(chave); toast('Peça ligada à OS ✓');
     carregarNotasCompra().then(renderNotasCompra).catch(()=>{});
-  }catch(e){ if(btn){ btn.disabled=false; btn.textContent='Confirmar'; } alert('Não foi possível destinar:\n'+e.message); }
+  }catch(e){ if(btn){ btn.disabled=false; btn.textContent='Confirmar'; } avisar('Não foi possível destinar:\n'+e.message); }
 }
 async function desfazerDestino(ev,chave,destId){ ev.preventDefault();
   confirmar('Desfazer esta ligação? A quantidade volta para o estoque da nota.', async function(){
@@ -4144,7 +4192,7 @@ async function desfazerDestino(ev,chave,destId){ ev.preventDefault();
         it.origens=it.origens.filter(x=>x.destino_id!==destId); recalcCustoItemOS(it); o.atualizado=Date.now(); } }));
       salvar(); logAcao('Desfez destino de peça', '', destId); toast('Ligação desfeita');
       await carregarNotasCompra(); openNotaCompra(chave); renderNotasCompra();
-    }catch(e){ alert(e.message); }
+    }catch(e){ avisar(e.message,{tipo:'erro'}); }
   });
 }
 
@@ -4162,7 +4210,7 @@ function renderEntradaManual(){
         <div class="field" style="flex:1"><label>Qtde</label><input inputmode="decimal" value="${esc(i.qtde)}" oninput="manSet(${ix},'qtde',this.value)"></div>
         <div class="field" style="flex:1"><label>Custo unit.</label><input inputmode="decimal" placeholder="R$ 0,00" value="${esc(i.custo)}" oninput="manSet(${ix},'custo',this.value)"></div>
         <div class="field" style="flex:1"><label>NCM (opcional)</label><input inputmode="numeric" id="manNcm-${ix}" value="${esc(i.ncm)}" oninput="manSet(${ix},'ncm',this.value)"></div>
-      </div>${manItens.length>1?`<a href="#" style="color:#e57373;font-size:12px" onclick="event.preventDefault(); manItens.splice(${ix},1); renderEntradaManual();">remover peça</a>`:''}</div>`).join('');
+      </div>${manItens.length>1?`<a href="#" style="color:var(--red);font-size:12px" onclick="event.preventDefault(); manItens.splice(${ix},1); renderEntradaManual();">remover peça</a>`:''}</div>`).join('');
   openModal(`<h3>Compra sem nota</h3>
     <div class="field"><label>Comprado de</label><select id="manForn" onchange="document.getElementById('manNovoBox').style.display=this.value==='__novo__'?'block':'none'">
       <option value="__novo__">➕ Outro / novo (digite abaixo)</option>${forn.map(f=>`<option value="${f.id}">${esc(f.nome)}${f.cnpj?(' · '+esc(f.cnpj)):''}</option>`).join('')}</select></div>
@@ -4202,12 +4250,12 @@ async function salvarEntradaManual(){
     logAcao('Lançou compra sem nota', corpo.fornecedor_nome||fornecedorNome(fid), corpo.itens.map(i=>i.qtde+' × '+i.descricao).join(', '));
     toast('Compra sem nota lançada ✓');
     await carregarNotasCompra(); sincronizar(); renderNotasCompra(); openNotaCompra(r.chave);
-  }catch(e){ if(btn){ btn.disabled=false; btn.textContent='Salvar entrada'; } alert('Não foi possível salvar:\n'+e.message); }
+  }catch(e){ if(btn){ btn.disabled=false; btn.textContent='Salvar entrada'; } avisar('Não foi possível salvar:\n'+e.message); }
 }
 async function excluirEntradaManual(chave){
   confirmar('Excluir esta compra sem nota? As peças saem do estoque.', async function(){
     try{ await fiscalPost('excluir_manual',{chave}); logAcao('Excluiu compra sem nota', '', chave); toast('Entrada excluída');
-      await carregarNotasCompra(); closeModal(); renderNotasCompra(); }catch(e){ alert(e.message); } }); }
+      await carregarNotasCompra(); closeModal(); renderNotasCompra(); }catch(e){ avisar(e.message,{tipo:'erro'}); } }); }
 
 /* ==================================================================
    FISCAL — regra de venda de cada peça e estimativa do Simples (DAS)
@@ -4255,7 +4303,7 @@ function desenharRegrasFiscaisLista(){
   el.innerHTML=lista.length?lista.map(p=>`<div class="row click" onclick='abrirRegraFiscal("${p.peca_id}")'><div class="main">
       <div class="t">${p.codigo?('<b>'+esc(p.codigo)+'</b> · '):''}${esc(p.nome)} ${fiscalChip(p.status)}</div>
       <div class="s">NCM ${esc(p.ncm||'—')} · ${fiscalRegraTxt(p.efetiva)}</div>
-      ${p.avisos.length?`<div class="s" style="color:#E8B23A">⚠ ${esc(p.avisos[0])}${p.avisos.length>1?(' (+'+(p.avisos.length-1)+')'):''}</div>`:''}</div>${chev()}</div>`).join('')
+      ${p.avisos.length?`<div class="s" style="color:var(--gold)">⚠ ${esc(p.avisos[0])}${p.avisos.length>1?(' (+'+(p.avisos.length-1)+')'):''}</div>`:''}</div>${chev()}</div>`).join('')
     :emptyState('Nenhuma peça aqui','As peças aparecem quando entram por nota de compra ou compra sem nota.');
 }
 function abrirRegraFiscal(pid){
@@ -4266,7 +4314,7 @@ function abrirRegraFiscal(pid){
     <div class="note" style="white-space:normal"><div style="font-size:15px;margin-bottom:4px"><b>${fiscalRegraTxt(r)}</b> ${fiscalChip(p.status)}</div>${r.cfop_fora?('Cliente de outro estado: CFOP '+esc(r.cfop_fora)+' · '):''}NCM ${esc(p.ncm||'—')} · ${r.st?'com ST (ICMS já pago)':'sem ST (ICMS no DAS)'} · ${r.mono?'monofásica (PIS/Cofins já pago)':'PIS/Cofins normal'}${r.lubrificante?' · lubrificante':''}</div>
     <div class="section-label">Por que esta regra</div>
     <div class="note" style="white-space:normal">${(r.motivos||[]).map(m=>'• '+esc(m)).join('<br>')}</div>
-    ${p.avisos.length?`<div class="section-label">Para o contador conferir</div><div class="note" style="white-space:normal;border-color:#E8B23A">${p.avisos.map(a=>'⚠ '+esc(a)).join('<br>')}</div>`:''}
+    ${p.avisos.length?`<div class="section-label">Para o contador conferir</div><div class="note" style="white-space:normal;border-color:var(--gold)">${p.avisos.map(a=>'⚠ '+esc(a)).join('<br>')}</div>`:''}
     ${s?`<div class="note" style="margin-top:8px;white-space:normal">${s.tipo==='aprovada'?'✓ Aprovada':'✎ Ajustada à mão'} por <b>${esc(s.por||'—')}</b> em ${new Date(s.em).toLocaleDateString('pt-BR')}${s.obs?(': '+esc(s.obs)):''}</div>`:''}
     ${compras?`<div class="section-label">Compras desta peça</div><table style="width:100%;font-size:13px">${compras}</table>`:''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
@@ -4279,7 +4327,7 @@ async function postRegraFiscal(corpo,msg,pid){
   try{ const u=(typeof usuarioAtual!=='undefined'&&usuarioAtual)||{}; await fiscalPost('regra',{...corpo,peca_id:pid,quem:u.nome||''});
     const p=(fiscalRegras||[]).find(x=>x.peca_id===pid); logAcao(msg, p?(p.codigo||p.nome):'', corpo.obs||'');
     await carregarRegrasFiscais(); abrirRegraFiscal(pid); if(document.getElementById('fiscalLista')) desenharRegrasFiscaisLista(); toast(msg+' ✓'); }
-  catch(e){ alert(e.message); }
+  catch(e){ avisar(e.message,{tipo:'erro'}); }
 }
 function aprovarRegraFiscal(pid){ const p=(fiscalRegras||[]).find(x=>x.peca_id===pid); if(!p||!p.sugerida) return;
   const base=[p.sugerida.cfop,p.sugerida.csosn,p.sugerida.pis_cst].join('/');
@@ -4379,7 +4427,7 @@ function desenharSimples(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="field" style="margin:0"><label>Mês (competência)</label><input type="month" value="${mes}" onchange="simplesMes=this.value; desenharSimples()"></div></div>
     <div class="section-label">Faturamento dos últimos 12 meses (RBT12)</div>
-    <div class="note" style="white-space:normal">Pelo sistema: <b>${moneyFmt(rbtSistema)}</b>${historicoCurto?' <span style="color:#E8B23A">· o sistema ainda não tem 12 meses de OS, então esse valor fica abaixo do real</span>':''}
+    <div class="note" style="white-space:normal">Pelo sistema: <b>${moneyFmt(rbtSistema)}</b>${historicoCurto?' <span style="color:var(--gold)">· o sistema ainda não tem 12 meses de OS, então esse valor fica abaixo do real</span>':''}
       <div class="field" style="margin:8px 0 0"><label>RBT12 informado pelo contador (está no extrato do PGDAS do mês)</label>
       <input inputmode="decimal" placeholder="R$ 0,00" value="${rbtCont!=null?String(rbtCont).replace('.',','):''}" onchange="simplesSalvarCfg('simples_rbt12','${mes}',this.value===''?'':moneyParse(this.value))"></div>
       <div style="margin-top:6px">Usado na conta: <b>${moneyFmt(rbt)}</b> ${rbtCont!=null?'(do contador)':'(do sistema)'}</div></div>
@@ -4390,7 +4438,7 @@ function desenharSimples(){
     <div class="note" style="white-space:normal">Alíquota de ISS da nota de serviço neste mês: <b>${pct(issEf)}</b> (parte do ISS na alíquota efetiva do Anexo III).
       <div class="field" style="margin:8px 0 0"><label>Alíquota de ISS informada pelo contador</label>
       <input inputmode="decimal" placeholder="Ex.: 2,01" value="${issCont!=null?String(issCont).replace('.',','):''}" onchange="simplesSalvarCfg('simples_iss_contador','${mes}',this.value===''?'':parseFloat(this.value.replace(',','.')))"></div>
-      ${issCont!=null?(Math.abs(issCont-issEf)<0.015?'<div style="color:var(--green);margin-top:4px">✓ Bate com a conta do sistema.</div>':`<div style="color:#E8B23A;margin-top:4px">⚠ Diferente da conta (${pct(issEf)}). Normal se o RBT12 usado não for o mesmo do contador: informe o RBT12 acima.</div>`):''}</div>
+      ${issCont!=null?(Math.abs(issCont-issEf)<0.015?'<div style="color:var(--green);margin-top:4px">✓ Bate com a conta do sistema.</div>':`<div style="color:var(--gold);margin-top:4px">⚠ Diferente da conta (${pct(issEf)}). Normal se o RBT12 usado não for o mesmo do contador: informe o RBT12 acima.</div>`):''}</div>
     <div class="section-label">Receita de ${mes.split('-').reverse().join('/')} por tipo (${oss.length} OS executadas)</div>
     <table style="width:100%;font-size:13px;border-collapse:collapse">
       <tr style="color:#999;font-size:11px"><td><b>TIPO</b></td><td style="text-align:right"><b>RECEITA</b></td><td style="text-align:right"><b>ALÍQUOTA</b></td><td style="text-align:right"><b>DAS</b></td></tr>
@@ -4412,7 +4460,7 @@ function desenharSimples(){
 const NFE_PAGAMENTOS=[['20','PIX'],['01','Dinheiro'],['03','Cartão de crédito'],['04','Cartão de débito'],['15','Boleto'],['18','Transferência bancária'],['99','Outros']];
 let emissaoCfg=null, emissaoCtx=null;
 async function carregarEmissaoCfg(){ const r=await fetch(API_FISCAL+'/emissao_config'); const d=await r.json(); if(!r.ok) throw new Error(d.error||'http '+r.status); emissaoCfg=d; return d; }
-function nfeAmbChip(tp){ return Number(tp)===1?'<span class="badge" style="color:#48B98A;border-color:#48B98A">Produção</span>':'<span class="badge" style="color:#E8B23A;border-color:#E8B23A">Homologação (teste)</span>'; }
+function nfeAmbChip(tp){ return Number(tp)===1?'<span class="badge" style="color:var(--green);border-color:var(--green)">Produção</span>':'<span class="badge" style="color:var(--gold);border-color:var(--gold)">Homologação (teste)</span>'; }
 function nfeStChip(s){ const m={autorizada:['Autorizada','#48B98A'],rejeitada:['Rejeitada','#E5675C'],cancelada:['Cancelada','#9AA3AF']}[s]||[s,'#9AA3AF'];
   return `<span class="badge" style="color:${m[1]};border-color:${m[1]}">${m[0]}</span>`; }
 function blocoNotasOS(o){
@@ -4438,12 +4486,12 @@ function linhaNotaSaida(n){
   const tipo=n.modelo==='65'?'NFC-e':'NF-e';
   return `<div class="row" style="display:block"><div class="main"><div class="t">${n.tipo==='devolucao'?'↩ Devolução · ':''}${tipo} nº ${n.numero} ${nfeStChip(n.status)} ${nfeAmbChip(n.tp_amb)}</div>
     <div class="s">${moneyFmt(n.valor)} · ${n.dh_emi?new Date(n.dh_emi).toLocaleString('pt-BR'):''}${n.dest_nome?(' · '+esc(n.dest_nome)):''}</div>
-    ${n.status==='rejeitada'?`<div class="s" style="color:#E5675C">SEFAZ: ${esc(n.cstat||'')} ${esc(n.xmotivo||'')}</div>`:''}
+    ${n.status==='rejeitada'?`<div class="s" style="color:var(--red)">SEFAZ: ${esc(n.cstat||'')} ${esc(n.xmotivo||'')}</div>`:''}
     ${n.status==='cancelada'?`<div class="s">Cancelada: ${esc(n.cancel_just||'')}</div>`:''}</div>
     ${n.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/danfe?id=${n.id}">📄 DANFE / PDF</a>
       <a class="btn sm ghost" href="${API_FISCAL}/xml_saida?id=${n.id}">⬇️ XML</a>
       ${n.status==='cancelada'?`<a class="btn sm ghost" href="${API_FISCAL}/xml_saida?id=${n.id}&evento=cancelamento">⬇️ XML do cancelamento</a>`:''}
-      ${n.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:#E5675C" onclick='cancelarNotaSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
+      ${n.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNotaSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
 }
 // Linhas da nota a partir da OS: cada peça com a regra da nota de compra ligada (ou da peça);
 // o desconto da peça e a parte do desconto geral que cabe a ela.
@@ -4488,14 +4536,14 @@ function linhaNfse(n){
   let erros=[]; try{ erros=JSON.parse(n.erros||'[]'); }catch(e){}
   return `<div class="row" style="display:block"><div class="main"><div class="t">NFS-e ${n.numero?('nº '+esc(n.numero)):('DPS '+esc(n.n_dps||''))} ${nfeStChip(n.status)} ${nfeAmbChip(n.tp_amb)}${n.iss_retido?' <span class="badge">ISS retido</span>':''}</div>
     <div class="s">Serviço · ${moneyFmt((Number(n.valor)||0)-(Number(n.desconto)||0))} · ${new Date(n.criado).toLocaleString('pt-BR')}${n.tomador_nome?(' · '+esc(n.tomador_nome)):''}</div>
-    ${n.status==='rejeitada'&&erros.length?`<div class="s" style="color:#E5675C">Receita: ${erros.map(e=>esc(((e.codigo||'')+' '+(e.mensagem||'')).trim())).join(' · ')}</div>`:''}
+    ${n.status==='rejeitada'&&erros.length?`<div class="s" style="color:var(--red)">Receita: ${erros.map(e=>esc(((e.codigo||'')+' '+(e.mensagem||'')).trim())).join(' · ')}</div>`:''}
     ${n.status==='cancelada'?`<div class="s">Cancelada: ${esc(n.cancel_just||'')}</div>`:''}</div>
     ${n.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/nfse_danfse?id=${n.id}">📄 DANFSe / PDF</a><a class="btn sm ghost" href="${API_FISCAL}/nfse_xml?id=${n.id}">⬇️ XML</a>
       ${n.chave?`<button class="btn sm ghost" onclick='copiarTexto("${n.chave}","Chave da NFS-e copiada")'>Copiar chave</button>`:''}
       ${n.status==='cancelada'?`<a class="btn sm ghost" href="${API_FISCAL}/nfse_xml?id=${n.id}&evento=cancelamento">⬇️ XML do cancelamento</a>`:''}
-      ${n.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:#E5675C" onclick='cancelarNfseSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
+      ${n.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNfseSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
 }
-function copiarTexto(t,msg){ try{ navigator.clipboard.writeText(t).then(()=>toast(msg||'Copiado ✓')); }catch(e){ prompt('Copie:',t); } }
+function copiarTexto(t,msg){ try{ navigator.clipboard.writeText(t).then(()=>toast(msg||'Copiado ✓')); }catch(e){ pedirTexto('Não deu para copiar sozinho. Selecione o texto abaixo e copie:',{titulo:'Copiar',valor:t,somenteLeitura:true}); } }
 /* Valor da mão de obra e o desconto dela (próprio + parte proporcional do desconto geral, igual às peças). */
 function mdoDaNota(o){
   const geralLinha=descontoGeralPorLinha(o);
@@ -4531,7 +4579,7 @@ function renderNotaServico(){
   const endOk=t.cep.length===8&&t.cMun&&t.xLgr&&t.xBairro;
   openModal(`<h3>Nota de serviço (NFS-e)</h3>
     <div class="note" style="white-space:normal">Ambiente: ${nfeAmbChip(nfseCfg.tpAmb)}${nfseCfg.tpAmb===2?' — teste da Receita, <b>sem valor fiscal</b>.':''} Só a <b>mão de obra</b> desta OS; as peças vão na nota de produto.</div>
-    ${x.ja.length?`<div class="note" style="white-space:normal;color:#E8B23A">Esta OS já tem ${x.ja.length} nota de serviço autorizada. Emita outra só se for mesmo necessário.</div>`:''}
+    ${x.ja.length?`<div class="note" style="white-space:normal;color:var(--gold)">Esta OS já tem ${x.ja.length} nota de serviço autorizada. Emita outra só se for mesmo necessário.</div>`:''}
     <div class="section-label">Cliente (tomador)</div>
     <div class="grid2"><div class="field"><label>CPF ou CNPJ (vazio = consumidor sem identificação)</label><input inputmode="numeric" value="${esc(t.doc)}" oninput="nfseCtx.tomador.doc=this.value" onchange="renderNotaServico()"></div>
       <div class="field"><label>Nome / razão social</label><input value="${esc(t.nome)}" oninput="nfseCtx.tomador.nome=this.value"></div></div>
@@ -4558,26 +4606,26 @@ async function enviarNotaServico(validar){
     const r=await fiscalPost('nfse_emitir',{ ordem_id:x.oid, os:(getOS(x.oid)||{}).codigo||'', tomador:x.tomador, descricao:x.descricao, infoCompl:x.info,
       valor:x.valor, desconto:x.desconto, iss_retido:x.issRetido, validar });
     if(validar){ liberar();
-      res.innerHTML=r.ok?`<div class="note" style="white-space:normal;border-color:#48B98A;color:#48B98A">✓ A Receita aceitou a nota de teste.${(r.sucesso||[]).length?' <span style="color:var(--muted)">'+esc(r.sucesso.join(' · '))+'</span>':''} Nenhuma nota de verdade foi emitida.${(r.alertas||[]).length?'<br>Avisos:'+errosNfseHtml(r.alertas):''}</div>`
-        :`<div class="note" style="white-space:normal;color:#E5675C">A Receita apontou:${errosNfseHtml(r.erros)||'<div>resposta inesperada (guardada para análise)</div>'}</div>`;
+      res.innerHTML=r.ok?`<div class="note" style="white-space:normal;border-color:var(--green);color:var(--green)">✓ A Receita aceitou a nota de teste.${(r.sucesso||[]).length?' <span style="color:var(--muted)">'+esc(r.sucesso.join(' · '))+'</span>':''} Nenhuma nota de verdade foi emitida.${(r.alertas||[]).length?'<br>Avisos:'+errosNfseHtml(r.alertas):''}</div>`
+        :`<div class="note" style="white-space:normal;color:var(--red)">A Receita apontou:${errosNfseHtml(r.erros)||'<div>resposta inesperada (guardada para análise)</div>'}</div>`;
       return; }
     carregarNotasOS(x.oid);
     if(r.status==='autorizada'){ logAcao('Emitiu nota de serviço','NFS-e '+(r.numero||''),x.oid);
       openModal(`<h3>✓ Nota de serviço autorizada</h3><div class="note" style="white-space:normal">NFS-e nº <b>${esc(r.numero||'')}</b> ${nfeAmbChip(r.tpAmb)}<br>Chave ${esc(r.chave||'')}</div>
         <div class="form-actions"><a class="btn gold" target="_blank" href="${API_FISCAL}/nfse_danfse?id=${r.id}">📄 Abrir DANFSe / PDF</a><a class="btn" href="${API_FISCAL}/nfse_xml?id=${r.id}">⬇️ XML</a><button class="btn" onclick="closeModal()">Fechar</button></div>`); return; }
-    liberar(); res.innerHTML=`<div class="note" style="white-space:normal;color:#E5675C">A Receita recusou a nota (nada foi emitido):${errosNfseHtml(r.erros)||'<div>resposta inesperada (guardada para análise)</div>'}</div>`;
-  }catch(e){ liberar(); res.innerHTML=`<div class="note" style="white-space:normal;color:#E5675C">${esc(e instanceof TypeError?'A resposta do servidor não chegou (internet). Antes de tentar de novo, feche e veja na OS se a nota já apareceu.':e.message)}</div>`; }
+    liberar(); res.innerHTML=`<div class="note" style="white-space:normal;color:var(--red)">A Receita recusou a nota (nada foi emitido):${errosNfseHtml(r.erros)||'<div>resposta inesperada (guardada para análise)</div>'}</div>`;
+  }catch(e){ liberar(); res.innerHTML=`<div class="note" style="white-space:normal;color:var(--red)">${esc(e instanceof TypeError?'A resposta do servidor não chegou (internet). Antes de tentar de novo, feche e veja na OS se a nota já apareceu.':e.message)}</div>`; }
 }
 function cancelarNfseSaida(id,oid){
   openModal(`<h3>Cancelar nota de serviço</h3><div class="note" style="white-space:normal">O cancelamento vai para a Receita (Ambiente Nacional da NFS-e) e não pode ser desfeito.</div>
     <div class="field"><label>Motivo</label><select id="nsMot"><option value="1">Erro na emissão</option><option value="2">Serviço não prestado</option><option value="9">Outros</option></select></div>
     <div class="field"><label>Explique (mínimo 15 letras)</label><input id="nsJust" placeholder="Ex.: nota emitida com valor errado"></div>
-    <div class="form-actions"><button class="btn" style="color:#E5675C" id="nsOk" onclick='confirmarCancelNfse("${id}","${oid}")'>Cancelar a nota</button><button class="btn" onclick="closeModal()">Voltar</button></div>`);
+    <div class="form-actions"><button class="btn" style="color:var(--red)" id="nsOk" onclick='confirmarCancelNfse("${id}","${oid}")'>Cancelar a nota</button><button class="btn" onclick="closeModal()">Voltar</button></div>`);
 }
 async function confirmarCancelNfse(id,oid){ const b=document.getElementById('nsOk'); if(b){ b.disabled=true; b.textContent='Enviando…'; }
   try{ await fiscalPost('nfse_cancelar',{id, cMotivo:val('nsMot'), xMotivo:val('nsJust')}); logAcao('Cancelou nota de serviço','',id); toast('Nota de serviço cancelada ✓'); closeModal(); carregarNotasOS(oid); }
   catch(e){ if(b){ b.disabled=false; b.textContent='Cancelar a nota'; } carregarNotasOS(oid);
-    alert(e instanceof TypeError?'A resposta não chegou (internet). Veja na OS se a nota já aparece como cancelada antes de tentar de novo.':e.message); } }
+    avisar(e instanceof TypeError?'A resposta não chegou (internet). Veja na OS se a nota já aparece como cancelada antes de tentar de novo.':e.message); } }
 
 async function abrirEmissaoNota(oid){
   const o=getOS(oid); if(!o) return;
@@ -4617,7 +4665,7 @@ function renderEmissaoNota(){
   openModal(`<h3>Nota das peças · OS ${esc(o.codigo||'')}</h3>
     <div class="note" style="white-space:normal">${nfeAmbChip(cfg.tpAmb)} ${cfg.tpAmb===2?'Nota de <b>teste</b>: vai para a SEFAZ-GO de homologação e <b>não tem valor fiscal</b>.':'<b>Produção</b>: nota fiscal de verdade.'}
       <br>Próximo número: <b>${proximo||'—'}</b> (série ${cfg.serie[ctx.modelo]}).</div>
-    ${(ctx.jaEmitidas||[]).length?`<div class="note" style="white-space:normal;border-color:#E5675C">⚠ Esta OS já tem ${ctx.jaEmitidas.map(n=>(n.modelo==='65'?'NFC-e':'NF-e')+' nº '+n.numero+(Number(n.tp_amb)===2?' (teste)':'')).join(', ')} autorizada. Só emita outra se a anterior foi cancelada ou se é outra venda.</div>`:''}
+    ${(ctx.jaEmitidas||[]).length?`<div class="note" style="white-space:normal;border-color:var(--red)">⚠ Esta OS já tem ${ctx.jaEmitidas.map(n=>(n.modelo==='65'?'NFC-e':'NF-e')+' nº '+n.numero+(Number(n.tp_amb)===2?' (teste)':'')).join(', ')} autorizada. Só emita outra se a anterior foi cancelada ou se é outra venda.</div>`:''}
     <div class="field"><label>Tipo de nota</label><select onchange="emissaoCtx.modelo=this.value; renderEmissaoNota()">
       <option value="65" ${nfce?'selected':''}>NFC-e — consumidor (CPF ou sem identificação)</option>
       <option value="55" ${!nfce?'selected':''}>NF-e — empresa (CNPJ) ou quando o cliente pedir</option></select></div>
@@ -4631,15 +4679,15 @@ function renderEmissaoNota(){
     <div class="rows">${ctx.linhas.map((l,ix)=>{ const r=l.regra;
       return `<div class="row" style="display:block"><div class="t">${esc(l.nome)} <span style="color:#999;font-weight:400">${l.codigo?esc(l.codigo):''}</span></div>
         <div class="s">${nfeQtd(l.qtde)} × ${moneyFmt(l.valorUnit)}${l.desconto>0?(' − desconto '+moneyFmt(l.desconto)):''} = <b>${moneyFmt(l.qtde*l.valorUnit-l.desconto)}</b></div>
-        ${r&&!l.manual?`<div class="s">NCM ${esc(l.ncm)} · CFOP ${esc(r.cfop)} · CSOSN ${esc(r.csosn)} · PIS/Cofins ${esc(r.pis_cst)}${r.conferir?' <span style="color:#E8B23A">⚠ conferir</span>':''}</div>`
-        :`<div class="note" style="white-space:normal;border-color:#E8B23A;margin-top:6px">Peça sem nota de compra ligada: informe o NCM e se foi comprada com ST. O melhor é ligar a nota em Notas de compra → Destinar.
+        ${r&&!l.manual?`<div class="s">NCM ${esc(l.ncm)} · CFOP ${esc(r.cfop)} · CSOSN ${esc(r.csosn)} · PIS/Cofins ${esc(r.pis_cst)}${r.conferir?' <span style="color:var(--gold)">⚠ conferir</span>':''}</div>`
+        :`<div class="note" style="white-space:normal;border-color:var(--gold);margin-top:6px">Peça sem nota de compra ligada: informe o NCM e se foi comprada com ST. O melhor é ligar a nota em Notas de compra → Destinar.
           <div style="display:flex;gap:8px;margin-top:6px"><div class="field" style="flex:1;margin:0"><label>NCM</label><input id="emNcm${ix}" inputmode="numeric" value="${esc(l.ncm||'')}" onchange="regraManualLinha(${ix})"></div>
           <div class="field" style="flex:1;margin:0"><label>Comprada com ST?</label><select id="emSt${ix}" onchange="regraManualLinha(${ix})"><option value="">—</option><option value="nao" ${l.st==='nao'?'selected':''}>Não</option><option value="sim" ${l.st==='sim'?'selected':''}>Sim</option></select></div></div>
           ${r?`<div class="s" style="margin-top:4px">→ CFOP ${esc(r.cfop)} · CSOSN ${esc(r.csosn)} · PIS/Cofins ${esc(r.pis_cst)}</div>`:''}</div>`}</div>`; }).join('')}</div>
     <div class="field" style="margin-top:10px"><label>Forma de pagamento</label><select onchange="emissaoCtx.pagamento=this.value">${NFE_PAGAMENTOS.map(([c,n])=>`<option value="${c}" ${ctx.pagamento===c?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="os-total" style="margin-top:6px"><span class="l"><b>Total da nota (só peças)</b></span><span class="v"><b>${moneyFmt(tot)}</b></span></div>
     <div class="note" style="white-space:normal;font-size:12px">A mão de obra não entra nesta nota: ela vai na nota de serviço.</div>
-    ${pendentes.length?`<div class="note" style="white-space:normal;color:#E8B23A">Faltam NCM e regra em ${pendentes.length} peça(s).</div>`:''}
+    ${pendentes.length?`<div class="note" style="white-space:normal;color:var(--gold)">Faltam NCM e regra em ${pendentes.length} peça(s).</div>`:''}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="emOk" ${pendentes.length||!proximo?'disabled':''} onclick="confirmarEmissaoNota()">${cfg.tpAmb===2?'Emitir nota de teste':'Emitir nota fiscal'}</button>
     <button class="btn" onclick='closeModal()'>Cancelar</button></div>`);
 }
@@ -4656,24 +4704,24 @@ async function confirmarEmissaoNota(){
       openModal(`<h3>✓ Nota autorizada</h3><div class="note" style="white-space:normal">${r.modelo==='65'?'NFC-e':'NF-e'} nº <b>${r.numero}</b> série ${r.serie} ${nfeAmbChip(r.tpAmb)}<br>Protocolo ${esc(r.nProt||'')}<br>Chave ${esc(r.chave)}</div>
         <div class="form-actions"><a class="btn gold" target="_blank" href="${API_FISCAL}/danfe?id=${r.id}">📄 Abrir DANFE / PDF</a><a class="btn" href="${API_FISCAL}/xml_saida?id=${r.id}">⬇️ XML</a><button class="btn" onclick="closeModal()">Fechar</button></div>`);
     } else {
-      openModal(`<h3>A SEFAZ recusou a nota</h3><div class="note" style="white-space:normal;border-color:#E5675C"><b>${esc(r.cStat||'')}</b> ${esc(r.xMotivo||'')}</div>
+      openModal(`<h3>A SEFAZ recusou a nota</h3><div class="note" style="white-space:normal;border-color:var(--red)"><b>${esc(r.cStat||'')}</b> ${esc(r.xMotivo||'')}</div>
         <div class="note" style="white-space:normal">Nada foi emitido e o número não foi gasto${r.aviso?(' — '+esc(r.aviso)):''}. Corrija e tente de novo; se não souber o que fazer, me mande esta mensagem.</div>
         <div class="form-actions"><button class="btn gold" onclick="renderEmissaoNota()">Voltar e corrigir</button><button class="btn" onclick="closeModal()">Fechar</button></div>`);
     }
     carregarNotasOS(o.id);
-  }catch(e){ if(btn){ btn.disabled=false; btn.textContent='Tentar de novo'; } alert('Não foi possível emitir:\n'+e.message); }
+  }catch(e){ if(btn){ btn.disabled=false; btn.textContent='Tentar de novo'; } avisar('Não foi possível emitir:\n'+e.message); }
 }
 function cancelarNotaSaida(id,oid){
   openModal(`<h3>Cancelar nota</h3><div class="note" style="white-space:normal">O cancelamento vai para a SEFAZ e não pode ser desfeito. Prazo: NFC-e até 30 minutos depois da emissão; NF-e até 24 horas.</div>
     <div class="field"><label>Motivo (mínimo 15 letras)</label><input id="cnJust" placeholder="Ex.: nota emitida com valor errado"></div>
-    <div class="form-actions"><button class="btn" style="color:#E5675C" id="cnOk" onclick='confirmarCancelNota("${id}","${oid}")'>Cancelar na SEFAZ</button><button class="btn" onclick="closeModal()">Voltar</button></div>`);
+    <div class="form-actions"><button class="btn" style="color:var(--red)" id="cnOk" onclick='confirmarCancelNota("${id}","${oid}")'>Cancelar na SEFAZ</button><button class="btn" onclick="closeModal()">Voltar</button></div>`);
 }
 async function confirmarCancelNota(id,oid){ const b=document.getElementById('cnOk'); if(b){ b.disabled=true; b.textContent='Enviando…'; }
   try{ await fiscalPost('cancelar_nota',{id, xJust:val('cnJust')}); logAcao('Cancelou nota fiscal', '', id); toast('Nota cancelada ✓'); closeModal(); if(oid) carregarNotasOS(oid);
     if(notasCompra) carregarNotasCompra().then(()=>{ if(document.getElementById('nfeLista')) desenharListaNotas(); }).catch(()=>{}); if(fiscalAba==='emissao') desenharEmissaoCfg(); }
   catch(e){ if(b){ b.disabled=false; b.textContent='Cancelar na SEFAZ'; }
     carregarNotasOS(oid);
-    alert(e instanceof TypeError ? 'A resposta do servidor não chegou (internet caiu ou demorou). Toque em "Cancelar na SEFAZ" de novo: se a SEFAZ já tiver registrado, o sistema reconhece e marca a nota como cancelada.' : e.message); } }
+    avisar(e instanceof TypeError ? 'A resposta do servidor não chegou (internet caiu ou demorou). Toque em "Cancelar na SEFAZ" de novo: se a SEFAZ já tiver registrado, o sistema reconhece e marca a nota como cancelada.' : e.message); } }
 
 /* ---- Fiscal → Emissão: ambiente, numeração e notas emitidas ---- */
 async function desenharEmissaoCfg(){
@@ -4741,8 +4789,8 @@ async function desenharCertificado(){
       <b>${esc(a.titular||'')}</b><br>CNPJ ${esc(a.cnpj||'')} · válido até <b style="color:${cor}">${new Date(a.validoAte).toLocaleDateString('pt-BR')}</b>
       ${dias<0?' — <b>VENCIDO</b>: as notas não saem até trocar.':dias<=30?` — vence em ${dias} dia(s): renove e envie o novo.`:` (${dias} dias)`}
       <br><span style="color:var(--muted);font-size:12px">${a.origem==='tela'&&d.enviado?`Enviado pela tela em ${new Date(d.enviado.enviadoEm).toLocaleString('pt-BR')}${d.enviado.quem?' por '+esc(d.enviado.quem):''}.`:'Instalado direto na ponte fiscal.'}</span></div>`
-    :`<div class="note" style="white-space:normal;color:#E5675C">${d.erroPonte?'A ponte fiscal não respondeu: '+esc(d.erroPonte):'Nenhum certificado: as notas não saem até enviar um.'}</div>`;
-  const semProtecao=ed&&p&&p.protecao===false?`<div class="note" style="white-space:normal;color:#E8B23A">A ponte fiscal ainda não tem a chave que protege o certificado enviado pela tela. Peça ao suporte para configurar (CERT_KEK) antes de enviar.</div>`:'';
+    :`<div class="note" style="white-space:normal;color:var(--red)">${d.erroPonte?'A ponte fiscal não respondeu: '+esc(d.erroPonte):'Nenhum certificado: as notas não saem até enviar um.'}</div>`;
+  const semProtecao=ed&&p&&p.protecao===false?`<div class="note" style="white-space:normal;color:var(--gold)">A ponte fiscal ainda não tem a chave que protege o certificado enviado pela tela. Peça ao suporte para configurar (CERT_KEK) antes de enviar.</div>`:'';
   el.innerHTML=situacao+semProtecao+(ed?`
     <div class="grid2"><div class="field"><label>Arquivo do certificado (.pfx ou .p12)</label><input id="certArq" type="file" accept=".pfx,.p12,application/x-pkcs12"></div>
       <div class="field"><label>Senha do certificado</label><input id="certSenha" type="password" autocomplete="new-password"></div></div>
@@ -4753,17 +4801,17 @@ async function desenharCertificado(){
 async function enviarCertificado(){
   const f=(document.getElementById('certArq')||{}).files; const arq=f&&f[0]; const senha=val('certSenha');
   if(!arq){ toast('Escolha o arquivo .pfx'); return; } if(!senha){ toast('Digite a senha do certificado'); return; }
-  if(arq.size>40000){ alert('Arquivo grande demais para um certificado A1 (.pfx).'); return; }
+  if(arq.size>40000){ avisar('Arquivo grande demais para um certificado A1 (.pfx).'); return; }
   const b=document.getElementById('certOk'); if(b){ b.disabled=true; b.textContent='Conferindo…'; }
   try{
     const pfx=await new Promise((ok,erro)=>{ const fr=new FileReader(); fr.onload=()=>ok(String(fr.result).replace(/^data:[^,]*,/,'')); fr.onerror=()=>erro(new Error('Não foi possível ler o arquivo.')); fr.readAsDataURL(arq); });
     const r=await fiscalPost('certificado',{pfx,senha});
     logAcao('Enviou certificado digital','',r.info.titular||''); toast('Certificado instalado ✓'); desenharCertificado(); atualizarAlertaCompras();
-  }catch(e){ if(b){ b.disabled=false; b.textContent='Enviar certificado'; } alert(e.message); }
+  }catch(e){ if(b){ b.disabled=false; b.textContent='Enviar certificado'; } avisar(e.message,{tipo:'erro'}); }
 }
 function removerCertificado(){
   confirmar('Voltar a usar o certificado instalado na ponte fiscal?\n\nO certificado enviado pela tela é apagado do sistema.', async()=>{
-    try{ await fiscalPost('certificado_remover',{}); logAcao('Removeu certificado enviado pela tela','',''); toast('Certificado removido'); desenharEmpresaCfg(); }catch(e){ alert(e.message); } }, 'Remover', 'red'); }
+    try{ await fiscalPost('certificado_remover',{}); logAcao('Removeu certificado enviado pela tela','',''); toast('Certificado removido'); desenharEmpresaCfg(); }catch(e){ avisar(e.message,{tipo:'erro'}); } }, 'Remover', 'red'); }
 async function empresaBuscarCep(){ const cep=normDoc(val('emp_cep')); if(cep.length!==8){ toast('CEP com 8 números'); return; }
   try{ const j=await (await fetch('https://viacep.com.br/ws/'+cep+'/json/')).json(); if(!j||j.erro){ toast('CEP não encontrado'); return; }
     const p=(k,v)=>{ const i=document.getElementById('emp_'+k); if(i&&v) i.value=v; };
@@ -4775,7 +4823,7 @@ async function salvarEmpresaCfg(){
   try{ empresaCfg=await fiscalPost('empresa',b);
     nfseCfg=await fiscalPost('nfse_config',{aliquota:num(val('emp_aliquota')), pTotTribSN:num(val('emp_pTotTribSN'))});
     logAcao('Alterou dados da empresa (fiscal)','',''); toast('Dados da empresa salvos ✓'); desenharEmpresaCfg(); }
-  catch(e){ alert(e.message); }
+  catch(e){ avisar(e.message,{tipo:'erro'}); }
 }
 
 /* ---- Fiscal → Nota de serviço: ambiente da NFS-e e notas de serviço emitidas ---- */
@@ -4796,26 +4844,26 @@ async function desenharNfseCfg(){
     ${ehAdmin()?`<div style="margin-top:8px"><button class="btn sm" onclick="trocarAmbienteNfse(${c.tpAmb===2?1:2})">${c.tpAmb===2?'Passar nota de serviço para produção':'Voltar nota de serviço para homologação'}</button></div>`:''}</div>`;
 }
 function trocarAmbienteNfse(tp){
-  const ir=async()=>{ try{ nfseCfg=await fiscalPost('nfse_config',{tpAmb:tp}); logAcao(tp===1?'Passou nota de serviço para produção':'Voltou nota de serviço para homologação','',''); desenharNfseCfg(); }catch(e){ alert(e.message); } };
+  const ir=async()=>{ try{ nfseCfg=await fiscalPost('nfse_config',{tpAmb:tp}); logAcao(tp===1?'Passou nota de serviço para produção':'Voltou nota de serviço para homologação','',''); desenharNfseCfg(); }catch(e){ avisar(e.message,{tipo:'erro'}); } };
   if(tp===1){ confirmar('Passar a nota de serviço para PRODUÇÃO?\n\nA partir daqui as notas de serviço emitidas são notas fiscais de verdade.', ir, 'Passar para produção', 'red'); return; }
   ir();
 }
-async function salvarProximoNumero(id,valor){ try{ emissaoCfg=await fiscalPost('emissao_config',{proximo:{id,valor:parseInt(valor)}}); toast('Número salvo ✓'); }catch(e){ alert(e.message); } }
+async function salvarProximoNumero(id,valor){ try{ emissaoCfg=await fiscalPost('emissao_config',{proximo:{id,valor:parseInt(valor)}}); toast('Número salvo ✓'); }catch(e){ avisar(e.message,{tipo:'erro'}); } }
 function salvarSerieEmissao(modelo,valor){
   const v=parseInt(valor,10), tipo=modelo==='65'?'NFC-e':'NF-e', atual=emissaoCfg&&emissaoCfg.serie[modelo];
   const volta=()=>{ const el=document.getElementById('serie'+modelo); if(el) el.value=atual||''; };
-  if(!(v>=1&&v<=889)){ alert('Série inválida: use um número de 1 a 889.'); volta(); return; }
+  if(!(v>=1&&v<=889)){ avisar('Série inválida: use um número de 1 a 889.'); volta(); return; }
   if(String(v)===String(atual)) return;
   volta(); // só muda na tela depois de confirmar e gravar
   confirmar(`Trocar a série da ${tipo} de ${atual} para ${v}?\n\nAs próximas ${tipo} saem na série ${v}. Depois informe o próximo número de produção dela (série nunca usada: 1).`,
-    async()=>{ try{ emissaoCfg=await fiscalPost('emissao_config',{serie:{modelo,valor:v}}); logAcao('Trocou a série da '+tipo,'',atual+' → '+v); toast('Série salva ✓'); desenharEmissaoCfg(); }catch(e){ alert(e.message); volta(); } },
+    async()=>{ try{ emissaoCfg=await fiscalPost('emissao_config',{serie:{modelo,valor:v}}); logAcao('Trocou a série da '+tipo,'',atual+' → '+v); toast('Série salva ✓'); desenharEmissaoCfg(); }catch(e){ avisar(e.message,{tipo:'erro'}); volta(); } },
     'Trocar série','gold');
 }
 function trocarAmbienteEmissao(tp){
-  if(tp===1){ confirmar('Passar a emissão para PRODUÇÃO?\n\nA partir daqui as notas emitidas são notas fiscais de verdade, com valor fiscal.', async()=>{ try{ await fiscalPost('emissao_config',{tpAmb:1}); logAcao('Passou emissão de notas para produção','',''); desenharEmissaoCfg(); }catch(e){ alert(e.message); } }, 'Passar para produção', 'red'); return; }
-  fiscalPost('emissao_config',{tpAmb:2}).then(()=>{ logAcao('Voltou emissão de notas para homologação','',''); desenharEmissaoCfg(); }).catch(e=>alert(e.message));
+  if(tp===1){ confirmar('Passar a emissão para PRODUÇÃO?\n\nA partir daqui as notas emitidas são notas fiscais de verdade, com valor fiscal.', async()=>{ try{ await fiscalPost('emissao_config',{tpAmb:1}); logAcao('Passou emissão de notas para produção','',''); desenharEmissaoCfg(); }catch(e){ avisar(e.message,{tipo:'erro'}); } }, 'Passar para produção', 'red'); return; }
+  fiscalPost('emissao_config',{tpAmb:2}).then(()=>{ logAcao('Voltou emissão de notas para homologação','',''); desenharEmissaoCfg(); }).catch(e=>avisar(e.message,{tipo:'erro'}));
 }
-async function testarSefazGo(){ toast('Consultando a SEFAZ-GO…'); try{ const r=await fiscalPost('nfe_status',{}); alert('SEFAZ-GO: '+r.cStat+' '+r.xMotivo+(r.tMed?(' (tempo médio '+r.tMed+'s)'):'')); }catch(e){ alert('Erro: '+e.message); } }
+async function testarSefazGo(){ toast('Consultando a SEFAZ-GO…'); try{ const r=await fiscalPost('nfe_status',{}); avisar('SEFAZ-GO: '+r.cStat+' '+r.xMotivo+(r.tMed?(' (tempo médio '+r.tMed+'s)'):'')); }catch(e){ avisar('Erro: '+e.message); } }
 
 /* ---- Estoque de peças (saldo das notas que contam no estoque) ---- */
 let estoqueDados=null;
@@ -4842,7 +4890,7 @@ function abrirEstoquePeca(ix){ const p=(estoqueDados||[])[ix]; if(!p) return;
     <div class="rows">${p.origens.map(o=>`<div class="row click" onclick='abrirNotaPorChave("${o.chave}")'><div class="main"><div class="t">${esc(o.fornecedor||'—')}</div>
       <div class="s">${o.nf?('NF '+esc(o.nf)):'Sem nota'} · ${nfeFmtData(o.data)} · ${nfeQtd(o.saldo)} restantes · custo ${moneyFmt(o.custo)}</div></div>${chev()}</div>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">Fechar</button></div>`); }
-async function abrirNotaPorChave(chave){ try{ if(!notasCompra||notasCompraVelhas()) await carregarNotasCompra(); openNotaCompra(chave); }catch(e){ alert(e.message); } }
+async function abrirNotaPorChave(chave){ try{ if(!notasCompra||notasCompraVelhas()) await carregarNotasCompra(); openNotaCompra(chave); }catch(e){ avisar(e.message,{tipo:'erro'}); } }
 
 /* ---- Fornecedores ---- */
 function getFornecedor(id){ return (state.fornecedores||[]).find(f=>f.id===id); }
@@ -5319,9 +5367,9 @@ function cxFiltrar(){ cxDe=val('cxDe')||''; cxAte=val('cxAte')||''; const de=cxD
     </div>`;
   const lista=document.getElementById('caixaLista');
   if(!movs.length&&!abertos.length){ lista.innerHTML='<div class="note empty-note">Nenhum lançamento no período.</div>'; return; }
-  lista.innerHTML=(abertos.length?`<div class="note" style="white-space:normal;border-color:#E8B23A;margin-bottom:8px">⏳ <b>${abertos.length} boleto(s) a pagar</b> lançado(s) no período (${moneyFmt(abertos.reduce((s,m)=>s+(Number(m.valor)||0),0))}): não entram nas saídas nem no saldo até a baixa em <b>Contas a Pagar</b>.</div>`:'')+'<div class="rows">'+abertos.concat(movs).map(m=>{ const ent=m.tipo==='entrada'; const cartao=m.forma==='cartao';
+  lista.innerHTML=(abertos.length?`<div class="note" style="white-space:normal;border-color:var(--gold);margin-bottom:8px">⏳ <b>${abertos.length} boleto(s) a pagar</b> lançado(s) no período (${moneyFmt(abertos.reduce((s,m)=>s+(Number(m.valor)||0),0))}): não entram nas saídas nem no saldo até a baixa em <b>Contas a Pagar</b>.</div>`:'')+'<div class="rows">'+abertos.concat(movs).map(m=>{ const ent=m.tipo==='entrada'; const cartao=m.forma==='cartao';
     return `<div class="row"><div class="main"><div class="t">${ent?'▲':'▼'} ${esc(m.descricao||(ent?'Entrada':'Saída'))} <span class="badge">${formaLabel(m.forma)}${cartao&&m.parcelas>1?(' '+m.parcelas+'x'):''}</span>${!ent&&m.categoria?` <span class="badge">${catSaidaLabel(m.categoria)}</span>`:''}</div>
-      <div class="s">${boletoAPagar(m)?`<b style="color:#E8B23A">⏳ a pagar</b> · lançado ${fmtBR(parseISO(m.data))}`:fmtBR(parseISO(dataCaixa(m)))}${cartao&&m.taxa?(' · taxa '+moneyFmt(m.taxa)+' · líq. '+moneyFmt(m.liquido)):''}${m.forma==='boleto'&&m.tipo==='entrada'?(' · '+(m.pagamento?('pago '+fmtBR(parseISO(m.pagamento))):('vence '+(m.vencimento?fmtBR(parseISO(m.vencimento)):'—')+' · a receber'))):''}${boletoAPagar(m)?(' · vence '+(m.vencimento?fmtBR(parseISO(m.vencimento)):'—')):(m.tipo==='saida'&&m.pagamento?(' · pago em '+fmtBR(parseISO(m.pagamento))):(m.tipo==='saida'&&m.forma==='cartao'&&m.vencimento?(' · fatura vence '+fmtBR(parseISO(m.vencimento))):''))}${m.tipo==='saida'?(' · '+(contaMov(m)==='banco'?'🏦 banco':'💵 caixa')):''}${m.ordem_id?' · OS':''}${m.funcionario_id?(' · '+esc((state.mecanicos.find(x=>x.id===m.funcionario_id)||{}).nome||'func.')):''}${m.competencia?(' · abate '+nomeMesComp(m.competencia)):''}${m.socio?(' · '+esc(m.socio)):''}${m.fornecedor_id?(' · 🏭 '+esc(fornecedorNome(m.fornecedor_id))):''}</div></div>
+      <div class="s">${boletoAPagar(m)?`<b style="color:var(--gold)">⏳ a pagar</b> · lançado ${fmtBR(parseISO(m.data))}`:fmtBR(parseISO(dataCaixa(m)))}${cartao&&m.taxa?(' · taxa '+moneyFmt(m.taxa)+' · líq. '+moneyFmt(m.liquido)):''}${m.forma==='boleto'&&m.tipo==='entrada'?(' · '+(m.pagamento?('pago '+fmtBR(parseISO(m.pagamento))):('vence '+(m.vencimento?fmtBR(parseISO(m.vencimento)):'—')+' · a receber'))):''}${boletoAPagar(m)?(' · vence '+(m.vencimento?fmtBR(parseISO(m.vencimento)):'—')):(m.tipo==='saida'&&m.pagamento?(' · pago em '+fmtBR(parseISO(m.pagamento))):(m.tipo==='saida'&&m.forma==='cartao'&&m.vencimento?(' · fatura vence '+fmtBR(parseISO(m.vencimento))):''))}${m.tipo==='saida'?(' · '+(contaMov(m)==='banco'?'🏦 banco':'💵 caixa')):''}${m.ordem_id?' · OS':''}${m.funcionario_id?(' · '+esc((state.mecanicos.find(x=>x.id===m.funcionario_id)||{}).nome||'func.')):''}${m.competencia?(' · abate '+nomeMesComp(m.competencia)):''}${m.socio?(' · '+esc(m.socio)):''}${m.fornecedor_id?(' · 🏭 '+esc(fornecedorNome(m.fornecedor_id))):''}</div></div>
       <div class="acts"><span class="valor-tag" style="color:${ent?'var(--green)':(boletoAPagar(m)?'#E8B23A':'var(--red)')}">${ent?'+':'−'}${moneyFmt(m.valor)}</span>
         ${!m.ordem_id?`<button class="btn sm ghost" onclick='movimentoModal("${m.tipo}","${m.id}")'>Editar</button>`:`<button class="btn sm ghost" onclick='go("os","${m.ordem_id}")'>Ver OS</button>`}</div></div>`;
   }).join('')+'</div>';
@@ -5383,7 +5431,7 @@ function renderMvParcelas(){ const box=document.getElementById('mvParcBox'); if(
 function mvCalcTaxa(){ const v=moneyParse(val('mvValor')); const liqRaw=val('mvLiquido'); const liq=liqRaw&&liqRaw.trim()?moneyParse(liqRaw):v; const taxa=Math.max(0,v-liq); const el=document.getElementById('mvTaxaInfo'); if(el) el.innerHTML=`Taxa (desconto): <b>${moneyFmt(taxa)}</b>`; }
 function mvToggleFunc(){ const c=val('mvCat'); const wF=document.getElementById('mvFuncWrap'); if(wF) wF.style.display=(c==='adiantamento')?'':'none'; const wS=document.getElementById('mvSocioWrap'); if(wS) wS.style.display=(c==='prolabore')?'':'none'; const wForn=document.getElementById('mvFornWrap'); if(wForn) wForn.style.display=(c==='fornecedor')?'':'none'; }
 function mvFornChange(){ const v=val('mvForn'); const w=document.getElementById('mvFornNovoWrap'); if(w) w.style.display=(v==='__novo__')?'':'none'; }
-function salvarMovimento(id,tipo){ const data=val('mvData')||toISO(hoje()); const valor=moneyParse(val('mvValor')); const forma=val('mvForma');
+async function salvarMovimento(id,tipo){ const data=val('mvData')||toISO(hoje()); const valor=moneyParse(val('mvValor')); const forma=val('mvForma');
   const taxa=(tipo==='entrada'&&forma==='cartao')?r2(Math.max(0,valor-(val('mvLiquido').trim()?moneyParse(val('mvLiquido')):valor))):0; const descricao=val('mvDesc').trim();
   const categoria=tipo==='saida'?(val('mvCat')||'outros'):''; const funcionario_id=(categoria==='adiantamento')?(val('mvFunc')||''):''; const competencia=(categoria==='adiantamento')?(val('mvComp')||''):'';
   const socio=(categoria==='prolabore')?(val('mvSocio')||''):'';
@@ -5394,7 +5442,7 @@ function salvarMovimento(id,tipo){ const data=val('mvData')||toISO(hoje()); cons
     if(sel==='__novo__'){ const fn=tc(val('mvFornNome').trim()); if(fn){ fornecedor_id=uid(); state.fornecedores.push({id:fornecedor_id,nome:fn,cnpj:fmtCNPJ(val('mvFornCnpj')),telefone:'',obs:'',criado:Date.now()}); } }
     else fornecedor_id=sel||''; }
   if(valor<=0){ toast('Informe o valor'); return; }
-  if(tipo==='entrada'&&forma==='cartao'&&!cartaoLiquidoConferido(valor,val('mvLiquido'))) return;
+  if(tipo==='entrada'&&forma==='cartao'&&!(await cartaoLiquidoConferido(valor,val('mvLiquido')))) return;
   if(categoria==='adiantamento' && !funcionario_id){ toast('Escolha o funcionário do adiantamento'); return; }
   if(categoria==='prolabore' && !socio){ toast('Escolha o sócio do pró-labore'); return; }
   if(!id && tipo==='saida' && forma==='boleto' && mvParcN()>1){
@@ -5554,7 +5602,7 @@ async function salvarMecanico(id){ const nome=tc(val('mNome').trim()); if(!nome)
       u={id:uid(),nome,login,email:'',status:'ativo',papel:(perfil==='admin'?'admin':'operador'),perfil,perms:permsPadrao(),reset:'',mecanico_id:mecId,modo_mec:((pf&&pf.flags.modo_mec)?'1':'0'),criado:Date.now()};
       state.usuarios.push(u); }
     salvar(); closeModal(); renderMecanicos();
-    if(senha){ try{ await definirSenhaServidor(u.id,senha); }catch(e){ alert('Funcionário salvo, mas a senha do acesso não foi gravada: '+e.message); return; } }
+    if(senha){ try{ await definirSenhaServidor(u.id,senha); }catch(e){ avisar('Funcionário salvo, mas a senha do acesso não foi gravada: '+e.message); return; } }
     toast('Funcionário salvo'); return;
   }
   salvar(); closeModal(); renderMecanicos(); toast('Funcionário salvo'); }
@@ -5903,7 +5951,7 @@ function renderUsuariosAdmin(){
     const eu=usuarioAtual&&u.id===usuarioAtual.id;
     const pid=u.papel==='admin'?'admin':(u.perfil||perfilPadraoLegado(u)); const pp=getPerfil(pid);
     const perfBadge=pp?`<span class="badge" style="border-color:var(--gold);color:var(--gold)">${pp.icone||''} ${esc(pp.nome)}</span>`:'';
-    return `<div class="row" style="flex-wrap:wrap; gap:8px"><div class="main"><div class="t">${esc(u.nome)} ${badge(u.status)} ${perfBadge}${u.mecanico_id?' <span class="badge" style="border-color:#48B98A;color:#48B98A">mecânico</span>':''}${u.reset?' <span class="badge st-pendente">pediu senha</span>':''}${Number(u.senha_fraca)===1?' <span class="badge st-pendente" title="Entrou com senha curta ou fácil; o sistema sugere trocar">senha fraca</span>':''}</div>
+    return `<div class="row" style="flex-wrap:wrap; gap:8px"><div class="main"><div class="t">${esc(u.nome)} ${badge(u.status)} ${perfBadge}${u.mecanico_id?' <span class="badge" style="border-color:var(--green);color:var(--green)">mecânico</span>':''}${u.reset?' <span class="badge st-pendente">pediu senha</span>':''}${Number(u.senha_fraca)===1?' <span class="badge st-pendente" title="Entrou com senha curta ou fácil; o sistema sugere trocar">senha fraca</span>':''}</div>
       <div class="s">login: ${esc(u.login||'—')}${u.email?(' · '+esc(u.email)):''}${eu?' · (você)':''}</div></div>
       <div class="acts">
         <button class="switch ${u.status==='ativo'?'on':''}" title="${u.status==='ativo'?'Inativar':'Ativar'}" ${eu?'disabled style="opacity:.4"':''} onclick='adminToggle("${u.id}")'></button>
@@ -5952,7 +6000,7 @@ async function salvarNovoUsuario(){
   state.usuarios.push({id:novoId,nome,login,email:val('nuEmail').trim(),status:'ativo',papel:(perfil==='admin'?'admin':'operador'),perfil,perms:permsPadrao(),reset:'',mecanico_id:mecId,modo_mec:((pf&&pf.flags.modo_mec)?'1':'0'),criado:Date.now()});
   salvar(); closeModal(); renderUsuariosAdmin();
   try{ await definirSenhaServidor(novoId,senha); toast('Usuário cadastrado'); }
-  catch(e){ alert('Usuário criado, mas a senha não foi gravada: '+e.message+'\nUse "Redefinir senha" nele.'); }
+  catch(e){ avisar('Usuário criado, mas a senha não foi gravada: '+e.message+'\nUse "Redefinir senha" nele.'); }
 }
 function adminPermissoes(id){
   const u=getUsuario(id); if(!u) return; const p=u.perms||permsPadrao();
@@ -5978,10 +6026,10 @@ function salvarVincMec(id){ const u=getUsuario(id); if(!u) return; const mid=val
   salvar(); closeModal(); renderUsuariosAdmin(); if(usuarioAtual&&usuarioAtual.id===id) aplicarPermissoesUI(); toast('Vínculo atualizado'); }
 async function adminRedefinirSenha(id){
   const u=getUsuario(id); if(!u) return;
-  const nova=prompt('Nova senha para '+u.nome+':'); if(nova==null||!nova.trim()) return;
-  { const ruim=problemaSenha(nova.trim(),u); if(ruim){ alert(ruim); return; } }
+  const nova=await pedirTexto('Nova senha para '+u.nome+'.\nPelo menos 8 caracteres, sem o nome nem sequência (ex.: 12345678).',{titulo:'Redefinir senha',tipo:'password',ok:'Salvar senha'}); if(nova==null||!nova.trim()) return;
+  { const ruim=problemaSenha(nova.trim(),u); if(ruim){ avisar(ruim); return; } }
   try{ await definirSenhaServidor(id,nova.trim()); u.reset=''; renderUsuariosAdmin(); toast('Senha redefinida'); }
-  catch(e){ alert('Não foi possível redefinir: '+e.message); }
+  catch(e){ avisar('Não foi possível redefinir: '+e.message); }
 }
 
 /* boot */
