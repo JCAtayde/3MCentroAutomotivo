@@ -45,7 +45,7 @@ test('Servidor: as funções da Cloudflare (functions/) estão sem erro de escri
 });
 
 test('Gestão: o código separado (contas.js, app.js, sw.js) está sem erro de escrita e a página carrega os dois na ordem', () => {
-  for (const f of ['contas.js', 'app.js', 'sw.js']) {
+  for (const f of ['contas.js', 'pix.js', 'app.js', 'sw.js']) {
     const p = path.join(RAIZ, 'gestao', f);
     try { new vm.Script(fs.readFileSync(p, 'utf8'), { filename: 'gestao/' + f }); } catch (e) { assert.fail('gestao/' + f + ': ' + e.message); }
   }
@@ -56,7 +56,7 @@ test('Gestão: o código separado (contas.js, app.js, sw.js) está sem erro de e
 });
 
 test('Gestão: nenhuma caixa cinza do navegador (alert, confirm, prompt); usa avisar/perguntar/pedirTexto', () => {
-  const html = ['index.html', 'contas.js', 'app.js'].map(f => fs.readFileSync(path.join(RAIZ, 'gestao', f), 'utf8')).join('\n');
+  const html = ['index.html', 'contas.js', 'pix.js', 'app.js'].map(f => fs.readFileSync(path.join(RAIZ, 'gestao', f), 'utf8')).join('\n');
   const achados = [...html.matchAll(/(^|[^a-zA-Z_.$])(alert|confirm|prompt)\(/g)].map(m => {
     const linha = html.slice(0, m.index).split('\n').length; return `linha ${linha}: ${m[2]}(`;
   });

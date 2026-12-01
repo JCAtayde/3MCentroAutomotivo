@@ -25,6 +25,9 @@
 /gestao/contas.js
   Cache-Control: no-cache
 
+/gestao/pix.js
+  Cache-Control: no-cache
+
 # app da Área do Cliente no celular
 /cliente/sw.js
   Cache-Control: no-cache

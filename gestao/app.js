@@ -297,7 +297,9 @@ function alertaRespostasOrcamento(){ if(!podeMandarOrcamento()) return '';
   return `<div class="alert-lib" style="border-color:var(--green)"><div class="al-head" style="color:var(--green)">📲 ${novas.length===1?'Resposta de orçamento pelo link':novas.length+' respostas de orçamento pelo link'}</div>`+
     novas.slice(0,6).map(x=>{ const o=getOS(x.ordem_id); const v=o?getVeiculo(o.veiculo_id):null; const ok=x.decisao==='aprovado';
       return `<div class="al-row" onclick='go("os","${x.ordem_id}")'><div><div class="t">${ok?'✅ Aprovou':'⚠️ Não aprovou'} · ${esc(v?nomeVeiculo(v):'OS')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${esc(x.nome||'')} · ${quandoBR(x.quando)} · ${moneyFmt(x.total)}${!ok&&x.motivo?' · '+esc(x.motivo):''}</div></div><span class="al-go">Ver ›</span></div>`; }).join('')+'</div>'; }
-function avisarLiberado(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp cadastrado'); return; } if(typeof logAcao==='function') logAcao('Avisou cliente — carro pronto', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||''); window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msgLiberado(o)),'_blank'); }
+async function avisarLiberado(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp cadastrado'); return; } if(typeof logAcao==='function') logAcao('Avisou cliente — carro pronto', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||''); let msg=msgLiberado(o); const resta=restanteOS(o);
+  if(resta>0.005){ const emp=await carregarEmpresaCfg().catch(()=>null); if(emp&&emp.chavePix){ try{ msg+='\n\nSe preferir, já pode pagar por Pix ('+moneyFmt(resta)+'). Copie o código abaixo e cole no app do seu banco, em Pix copia e cola:\n\n'+pixCodigo({chave:emp.chavePix, nome:emp.fantasia||emp.razao, cidade:emp.xMun, valor:resta, txid:o.codigo?'OS'+o.codigo:''}); }catch(e){} } }
+  window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank'); }
 function contatarReativar(cid){ const c=getCliente(cid); if(!c) return; const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp'); return; }
   openModal(`<h3>Reativar — ${esc(c.nome)}</h3><p class="sub">Escolha o mimo e envie a mensagem carinhosa.</p>
     <div class="field"><label>Brinde de cortesia</label><select id="reatBrinde">
@@ -1783,13 +1785,13 @@ function dtPrompt(titulo,valorPadrao,onOk){ openModal(`<h3>${titulo}</h3>${dtFie
   dtPromptCb=onOk; }
 let dtPromptCb=null;
 function dtPromptOk(){ const v=val('dtpVal')||toISO(hoje()); const cb=dtPromptCb; dtPromptCb=null; closeModal(); if(cb) cb(v); }
-function pagamentoModal(oid,modo){ const o=getOS(oid); if(!o) return; if(!pode('valores')){ toast('Sem permissão'); return; }
+function pagamentoModal(oid,modo){ pgPixOS=oid; const o=getOS(oid); if(!o) return; if(!pode('valores')){ toast('Sem permissão'); return; }
   const rest=restanteOS(o); const valPad = rest; pgBolParc=[]; const contaLoj=modo==='final'&&osEhLojista(o);
   openModal(`<h3>${contaLoj?'Receber esta OS':(modo==='final'?'Receber / Finalizar':'Adiantamento')}</h3>
     <div class="pg-info">Total ${moneyFmt(osTotal(o))} · ${modo==='final'?'Pago':'Adiantado'} ${moneyFmt(pagoOS(o.id))} · <b>Restante ${moneyFmt(rest)}</b></div>
     ${modo==='final'?`<div class="form-actions" style="margin-top:0;margin-bottom:4px"><button class="btn sm ghost" onclick='closeModal(); descontoModal("${oid}")'>− Aplicar desconto</button></div>`:`<div class="hint" style="margin-top:0">Valor adiantado pelo cliente (ex.: para compra de peças). O restante continua em aberto.</div>`}
     <div class="grid2">${dtField('pgData','date',toISO(hoje()),'Data')}
-      <div class="field"><label>Valor</label><input id="pgValor" inputmode="decimal" value="${valPad>0?String(valPad.toFixed(2)).replace('.',','):''}" placeholder="0,00" oninput="pgCalc()"></div></div>
+      <div class="field"><label>Valor</label><input id="pgValor" inputmode="decimal" value="${valPad>0?String(valPad.toFixed(2)).replace('.',','):''}" placeholder="0,00" oninput="pgCalc(); pgPixAtualizar()"></div></div>
     <div class="field"><label>Forma de pagamento</label><select id="pgForma" onchange="pgToggle()"><option value="" selected>— selecione a forma —</option>${FORMAS.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('')}</select></div>
     <div id="pgCartao" style="display:none">
       <div class="field"><label>Tipo do cartão</label><select id="pgCartaoTipo" onchange="pgToggle()">
@@ -1797,6 +1799,7 @@ function pagamentoModal(oid,modo){ const o=getOS(oid); if(!o) return; if(!pode('
       <div class="field" id="pgParcWrap" style="display:none"><label>Quantas vezes (parcelas)</label><input id="pgParc" inputmode="numeric" value="2"></div>
       <div class="field"><label>Valor a receber (líquido — o que cai na conta)</label><input id="pgLiquido" inputmode="decimal" placeholder="0,00" oninput="pgCalc()"></div>
       <div class="hint" id="pgTaxaInfo" style="margin-bottom:0"></div></div>
+    <div id="pgPix" style="display:none"></div>
     <div id="pgBoleto" style="display:none">
       <div class="grid2"><div class="field"><label>Nº de parcelas</label><input id="pgBolN" inputmode="numeric" value="1" oninput="pgBolRebuild()"></div>
         <div class="field"><label>1º vencimento</label><div class="dt-wrap"><input id="pgBolVenc" type="date" value="${addDiasISO(toISO(hoje()),30)}" onchange="pgBolRebuild()"><button type="button" class="dt-btn" onmousedown="event.preventDefault(); abrirPicker('pgBolVenc')">📅</button></div></div></div>
@@ -1808,11 +1811,25 @@ function pagamentoModal(oid,modo){ const o=getOS(oid); if(!o) return; if(!pode('
       <button class="btn ghost" onclick="descartarModal()">Cancelar</button></div>`);
   pgToggle();
 }
+/* Pix no recebimento: QR Code e copia e cola com o valor digitado (a chave vem de Fiscal → Empresa). */
+let pgPixOS=null;
+async function pgPixAtualizar(){ const box=document.getElementById('pgPix'); if(!box) return;
+  if(val('pgForma')!=='pix'){ box.style.display='none'; return; }
+  box.style.display='';
+  const emp=await carregarEmpresaCfg().catch(()=>null);
+  if(!emp||!emp.chavePix){ box.innerHTML='<div class="hint">Para mostrar o QR Code do Pix, cadastre a chave Pix em <b>Fiscal → Empresa</b>.</div>'; return; }
+  const valor=moneyParse(val('pgValor')); const o=pgPixOS?getOS(pgPixOS):null;
+  if(!(valor>0)){ box.innerHTML='<div class="hint">Informe o valor para gerar o QR Code.</div>'; return; }
+  let cod; try{ cod=pixCodigo({chave:emp.chavePix, nome:emp.fantasia||emp.razao, cidade:emp.xMun, valor, txid:o&&o.codigo?'OS'+o.codigo:''}); }catch(e){ box.innerHTML='<div class="hint" style="color:var(--red)">'+esc(e.message)+'</div>'; return; }
+  box.innerHTML=`<div class="pix-box"><div class="pix-qr">${qrSvg(cod,200)}</div><div class="pix-info"><b>Pix de ${moneyFmt(valor)}</b><div class="hint" style="margin:4px 0 8px">O cliente aponta a câmera do app do banco para o QR Code. Recebedor: ${esc(emp.fantasia||emp.razao||'')}.</div>
+    <button type="button" class="btn sm" onclick='copiarTexto(${JSON.stringify(cod)},"Pix copia e cola copiado ✓")'>📋 Copiar Pix copia e cola</button>
+    <div class="hint" style="margin-top:8px">Confira no extrato antes de finalizar: a baixa continua manual.</div></div></div>`; }
 function pgToggle(){ const f=val('pgForma'); const w=document.getElementById('pgCartao'); if(w) w.style.display=f==='cartao'?'':'none';
   const wb=document.getElementById('pgBoleto'); if(wb) wb.style.display=f==='boleto'?'':'none';
   const pw=document.getElementById('pgParcWrap'); if(pw) pw.style.display=(f==='cartao'&&val('pgCartaoTipo')==='parcelado')?'':'none';
   if(f==='cartao'){ const liq=document.getElementById('pgLiquido'); if(liq && !liq.value.trim()) liq.value=val('pgValor'); }
   if(f==='boleto'){ pgBolRebuild(); }
+  pgPixAtualizar();
   const btn=document.getElementById('pgBtn'); if(btn){ btn.disabled=!f; btn.style.opacity=f?'1':'.5'; }
   pgCalc(); }
 function pgCalc(){ const v=moneyParse(val('pgValor')); const liqRaw=val('pgLiquido'); const liq=liqRaw.trim()?moneyParse(liqRaw):v; const taxa=Math.max(0,v-liq);
@@ -4067,6 +4084,8 @@ async function desenharEmpresaCfg(){
     <div class="grid2">${sel('regEspTrib','Regime especial do ISS',[['0','Nenhum'],['1','Ato cooperado'],['2','Estimativa'],['3','Microempresa municipal'],['4','Notário ou registrador'],['5','Profissional autônomo'],['6','Sociedade de profissionais'],['9','Outros']])}<div></div></div>
     <div class="grid2"><div class="field"><label>Alíquota do ISS quando retido (%)</label><input id="emp_aliquota" inputmode="decimal" value="${String(n.aliquota).replace('.',',')}" ${dis}></div>
       <div class="field"><label>Tributos aproximados — Simples (%)</label><input id="emp_pTotTribSN" inputmode="decimal" value="${String(n.pTotTribSN).replace('.',',')}" ${dis}></div></div>
+    <div class="section-label">Pix (recebimentos)</div>
+    <div class="field"><label>Chave Pix da oficina</label><input id="emp_chavePix" value="${esc(e.chavePix||'')}" ${dis} placeholder="CNPJ, e-mail, telefone ou chave aleatória" oninput="empPixTipo()"><div class="hint" id="empPixTipo" style="margin-top:4px">${e.chavePix?esc(pixChave(e.chavePix).tipo||pixChave(e.chavePix).erro||''):'Com a chave, o recebimento em PIX mostra o QR Code e a mensagem de carro pronto leva o Pix copia e cola. A baixa continua manual.'}</div></div>
     <div class="section-label">Texto da nota de peças</div>
     <div class="field"><label>Informação complementar (Simples Nacional)</label><textarea id="emp_textoSimples" rows="2" ${dis}>${esc(e.textoSimples||'')}</textarea></div>
     ${ed?'<div class="form-actions"><button class="btn gold" onclick="salvarEmpresaCfg()">Salvar dados da empresa</button></div>':''}
@@ -4113,8 +4132,10 @@ async function empresaBuscarCep(){ const cep=normDoc(val('emp_cep')); if(cep.len
   try{ const j=await (await fetch('https://viacep.com.br/ws/'+cep+'/json/')).json(); if(!j||j.erro){ toast('CEP não encontrado'); return; }
     const p=(k,v)=>{ const i=document.getElementById('emp_'+k); if(i&&v) i.value=v; };
     p('cMun',j.ibge); p('xMun',j.localidade); p('uf',j.uf); if(!val('emp_xLgr')) p('xLgr',j.logradouro); if(!val('emp_xBairro')) p('xBairro',j.bairro); toast('Cidade preenchida ✓'); }catch(e){ toast('Não foi possível consultar o CEP'); } }
+function empPixTipo(){ const el=document.getElementById('empPixTipo'); if(!el) return; const v=val('emp_chavePix').trim(); if(!v){ el.textContent=''; return; } const k=pixChave(v); el.innerHTML=k.erro?'<span style="color:var(--red)">'+esc(k.erro)+'</span>':'Tipo: <b>'+esc(k.tipo)+'</b> · '+esc(k.chave); }
 async function salvarEmpresaCfg(){
-  const ks=['razao','fantasia','cnpj','ie','im','crt','fone','email','xLgr','nro','xCpl','xBairro','cep','xMun','uf','cMun','cTribNac','cTribMun','cNBS','opSimpNac','regApTribSN','regEspTrib','textoSimples'];
+  const ks=['razao','fantasia','cnpj','ie','im','crt','fone','email','xLgr','nro','xCpl','xBairro','cep','xMun','uf','cMun','cTribNac','cTribMun','cNBS','opSimpNac','regApTribSN','regEspTrib','textoSimples','chavePix'];
+  { const cp=val('emp_chavePix').trim(); if(cp){ const k=pixChave(cp); if(k.erro){ avisar(k.erro,{tipo:'erro',titulo:'Chave Pix'}); return; } } }
   const b={}; ks.forEach(k=>{ b[k]=val('emp_'+k); });
   const num=v=>{ const t=String(v||'').trim(); return Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t); };
   try{ empresaCfg=await fiscalPost('empresa',b);

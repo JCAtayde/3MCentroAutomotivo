@@ -20,6 +20,8 @@ export const EMPRESA_PADRAO = {
   opSimpNac: '3',                 // 1 não optante · 2 MEI · 3 ME/EPP
   regApTribSN: '1',               // 1 federais e municipal pelo SN · 2 ISS por fora · 3 tudo por fora
   regEspTrib: '0',                // 0 nenhum
+  // Recebimento por Pix (QR Code e copia e cola gerados no sistema; a baixa continua manual)
+  chavePix: '',
 };
 
 // Código IBGE de cada UF (início da chave da NF-e).
@@ -47,6 +49,7 @@ export async function salvarEmpresa(DB, b) {
     xLgr: (v) => txt(v, 60), nro: (v) => txt(v, 60), xCpl: (v) => txt(v, 60), xBairro: (v) => txt(v, 60),
     cMun: so, xMun: (v) => txt(v, 60), uf: (v) => txt(v, 2).toUpperCase(), cep: so, fone: so, email: (v) => txt(v, 60),
     textoSimples: (v) => txt(v, 500), cTribNac: so, cTribMun: so, cNBS: so, opSimpNac: so, regApTribSN: so, regEspTrib: so,
+    chavePix: (v) => txt(v, 77),
   };
   for (const [k, limpa] of Object.entries(campos)) if (b[k] !== undefined) n[k] = limpa(b[k]);
   const erro = (m) => { throw new Error(m); };

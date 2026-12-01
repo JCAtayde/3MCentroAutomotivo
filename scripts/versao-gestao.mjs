@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const ARQUIVOS = ['app.css', 'contas.js', 'app.js'];
+export const ARQUIVOS = ['app.css', 'contas.js', 'pix.js', 'app.js'];
 
 /** Impressão de 8 letras do conteúdo (ignora a diferença de fim de linha Windows/Linux). */
 export function impressao(nome) {

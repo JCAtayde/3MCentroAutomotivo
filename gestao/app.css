@@ -256,6 +256,10 @@
   .ag-pend{background:var(--amber-bg); border:1px solid var(--amber); border-radius:var(--radius); padding:10px 12px; margin-bottom:12px}
   .ag-pend .ag-item{border-left-color:var(--amber)}
   .ag-pend-lista{display:grid; gap:6px; grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  /* Pix no recebimento */
+  .pix-box{display:flex; gap:14px; align-items:flex-start; background:var(--panel2); border:1px solid var(--line2); border-radius:var(--radius-s); padding:12px; margin:6px 0 10px; flex-wrap:wrap}
+  .pix-qr{background:#fff; border-radius:8px; padding:6px; line-height:0; flex:none}
+  .pix-info{flex:1; min-width:180px}
   /* Painel do dia: números de hoje, cada cartão abre a lista certa */
   .dia-head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:2px 2px 10px}
   .dia-head b{font-family:var(--disp); font-size:var(--fs-xl); letter-spacing:.2px}

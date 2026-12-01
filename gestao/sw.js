@@ -4,8 +4,8 @@
    - Estilos e código (app.css, contas.js, app.js): rede primeiro; sem internet, a última cópia salva,
      para o app continuar abrindo offline junto com a página.
    - Ícones e manifest ficam guardados para o app abrir rápido. */
-const CACHE = 'oficina-3m-v3';
-const CODIGO = ['/gestao/app.css', '/gestao/contas.js', '/gestao/app.js'];
+const CACHE = 'oficina-3m-v4';
+const CODIGO = ['/gestao/app.css', '/gestao/contas.js', '/gestao/pix.js', '/gestao/app.js'];
 const FIXOS = ['/gestao/manifest.webmanifest', '/gestao/icones/icone-192.png', '/gestao/icones/icone-512.png', '/gestao/icones/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
