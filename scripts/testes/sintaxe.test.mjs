@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { paginaAtualizada } from '../versao-gestao.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const IGNORAR = new Set(['node_modules', '.git', '.wrangler', 'ponte-fiscal', 'scripts', 'docs', '.claude']);
@@ -49,9 +50,9 @@ test('Gestão: o código separado (contas.js, app.js, sw.js) está sem erro de e
     try { new vm.Script(fs.readFileSync(p, 'utf8'), { filename: 'gestao/' + f }); } catch (e) { assert.fail('gestao/' + f + ': ' + e.message); }
   }
   const html = fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8');
-  const c = html.indexOf('src="/gestao/contas.js"'), a = html.indexOf('src="/gestao/app.js"');
+  const c = html.indexOf('src="/gestao/contas.js'), a = html.indexOf('src="/gestao/app.js');
   assert.ok(c > 0 && a > c, 'index.html precisa carregar contas.js antes de app.js');
-  assert.ok(html.includes('href="/gestao/app.css"'), 'index.html precisa carregar app.css');
+  assert.ok(html.includes('href="/gestao/app.css'), 'index.html precisa carregar app.css');
 });
 
 test('Gestão: nenhuma caixa cinza do navegador (alert, confirm, prompt); usa avisar/perguntar/pedirTexto', () => {
@@ -60,4 +61,10 @@ test('Gestão: nenhuma caixa cinza do navegador (alert, confirm, prompt); usa av
     const linha = html.slice(0, m.index).split('\n').length; return `linha ${linha}: ${m[2]}(`;
   });
   assert.deepEqual(achados, []);
+});
+
+test('Gestão: a página aponta para a versão atual de app.css, contas.js e app.js (?v=impressão do conteúdo)', () => {
+  // A Cloudflare guarda esses arquivos por horas. Se mudou o arquivo e não a impressão, alguém receberia a cópia velha.
+  const html = fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8');
+  assert.equal(paginaAtualizada(html), html, 'Rode: node scripts/versao-gestao.mjs  (e grave o gestao/index.html)');
 });
