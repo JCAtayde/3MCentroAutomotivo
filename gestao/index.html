@@ -249,6 +249,28 @@
   .painel-search{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:12px 13px;margin-bottom:13px;cursor:text}
   .painel-search svg{width:17px;height:17px;stroke:var(--muted);flex:none}
   .painel-search span{color:var(--muted);font-size:13.5px}
+  /* Agenda da semana: 7 colunas no computador, dia a dia no celular */
+  .ag-nav{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+  .ag-nav .ag-titulo{font-family:var(--disp); font-weight:700; font-size:18px; min-width:150px; text-align:center; flex:1}
+  .ag-semana{display:grid; grid-template-columns:1fr; gap:10px}
+  @media(min-width:980px){ .ag-semana{grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px} }
+  .ag-dia{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:10px; min-width:0; display:flex; flex-direction:column; gap:6px}
+  @media(min-width:980px){ .ag-dia{min-height:220px} }
+  .ag-dia.hoje{border-color:var(--gold)} .ag-dia.passado{opacity:.72}
+  .ag-dia-cab{display:flex; align-items:center; justify-content:space-between; gap:6px}
+  .ag-dia-cab b{font-size:13px; text-transform:capitalize} .ag-dia-cab span{color:var(--muted); font-size:12px}
+  .ag-dia.hoje .ag-dia-cab b{color:var(--gold)}
+  .ag-mais{background:none; border:1px dashed var(--line2); color:var(--muted); border-radius:8px; width:28px; height:28px; cursor:pointer; font-size:16px; line-height:1; flex:none}
+  .ag-mais:hover{color:var(--gold); border-color:var(--gold)}
+  .ag-item{display:block; width:100%; text-align:left; background:var(--panel2); border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:8px; padding:7px 8px; color:var(--txt); font:inherit; cursor:pointer}
+  .ag-item:hover,.ag-item:focus-visible{border-color:var(--gold); outline:none}
+  .ag-item .ah{font-family:var(--mono); font-size:12px; color:var(--blue); font-weight:700}
+  .ag-item .at{font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .ag-item .as{font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .ag-vazio{color:var(--muted2); font-size:12px; padding:2px}
+  .ag-pend{background:var(--amber-bg); border:1px solid var(--amber); border-radius:var(--radius); padding:10px 12px; margin-bottom:12px}
+  .ag-pend .ag-item{border-left-color:var(--amber)}
+  .ag-pend-lista{display:grid; gap:6px; grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
   /* Painel do dia: números de hoje, cada cartão abre a lista certa */
   .dia-head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:2px 2px 10px}
   .dia-head b{font-family:var(--disp); font-size:17px; letter-spacing:.2px}
@@ -600,7 +622,7 @@
   <!-- ORDENS -->
   <section class="screen" data-screen="ordens">
     <div class="view-head"><div><h2>Ordens de Serviço</h2><p>Atendimentos recentes</p></div>
-      <button class="btn gold" onclick="novaOSchooser()">+ Nova OS</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" onclick="abrirAgenda()">📅 Agenda da semana</button><button class="btn gold" onclick="novaOSchooser()">+ Nova OS</button></div></div>
     <div class="field" style="margin-bottom:8px"><input id="buscaOS" placeholder="🔎 Buscar por cliente ou placa" oninput="renderOrdens()"></div>
     <div class="seg" id="osFiltro"></div>
     <div class="rows" id="listaOrdens"></div>
@@ -712,6 +734,11 @@
   <section class="screen" data-screen="auditoria">
     <div class="view-head"><div><h2>Registro de auditoria</h2><p>Quem fez o quê e quando</p></div></div>
     <div id="auditoriaBox"></div>
+  </section>
+
+  <section class="screen" data-screen="agenda">
+    <div class="view-head"><div><h2>Agenda</h2><p>Agendamentos da semana — toque para abrir, marcar que chegou ou reagendar</p></div></div>
+    <div id="agendaBox"></div>
   </section>
 
   <section class="screen" data-screen="lixeira">
@@ -1121,14 +1148,14 @@ const VIEWS=[
 ];
 const TABS=['painel','ordens','clientes','financeiro','mais'];
 let histStack=[{screen:'painel',param:null}];
-function telaPai(name){ if(['veiculos','regras','equipe','config','boletos','fornecedores','notas_compra','estoque','fiscal','relatorios','contas_pagar','auditoria','lixeira'].includes(name)) return 'mais'; if(name==='servicos') return 'painel'; return name; }
+function telaPai(name){ if(name==='agenda') return 'ordens'; if(['veiculos','regras','equipe','config','boletos','fornecedores','notas_compra','estoque','fiscal','relatorios','contas_pagar','auditoria','lixeira'].includes(name)) return 'mais'; if(name==='servicos') return 'painel'; return name; }
 function showScreen(name){
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.dataset.screen===name));
   const tabHi = TABS.includes(name)?name:telaPai(name);
   document.querySelectorAll('#topnav button,#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.go===tabHi));
 }
 const RENDER={painel:renderPainel,clientes:renderClientes,veiculos:renderVeiculos,ordens:renderOrdens,regras:renderRegras,config:carregarConfig,
-  financeiro:renderFinanceiroScreen, equipe:renderEquipe, mais:renderMais, servicos:renderServicos, boletos:renderBoletosReceber, fornecedores:renderFornecedores, notas_compra:renderNotasCompra, estoque:renderEstoque, fiscal:renderFiscal, relatorios:renderRelatorios, contas_pagar:renderContasPagar, auditoria:renderAuditoria, lixeira:renderLixeira,
+  financeiro:renderFinanceiroScreen, equipe:renderEquipe, mais:renderMais, servicos:renderServicos, boletos:renderBoletosReceber, fornecedores:renderFornecedores, notas_compra:renderNotasCompra, estoque:renderEstoque, fiscal:renderFiscal, relatorios:renderRelatorios, contas_pagar:renderContasPagar, auditoria:renderAuditoria, lixeira:renderLixeira, agenda:()=>renderAgenda(),
   cliente:p=>renderClienteDet(p), veiculo:p=>renderVeiculoDet(p), os:p=>renderOsDet(p)};
 function render(screen,param,keepScroll){ const y=window.scrollY||window.pageYOffset||0; showScreen(screen); (RENDER[screen]||(()=>{}))(param); if(keepScroll){ window.scrollTo({top:y}); } else { window.scrollTo({top:0,behavior:'smooth'}); } }
 function goTab(name){ histStack=[{screen:name,param:null}]; render(name,null); }
@@ -1338,6 +1365,47 @@ function resumoDoDia(hojeISO){
   };
 }
 function abrirOrdensFiltro(s){ osFiltroStatus=s; goTab('ordens'); }
+/* ---- Agenda da semana ---- */
+// Segunda-feira da semana de uma data (ISO).
+function inicioSemana(iso){ const d=parseISO(iso); const dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow); return toISO(d); }
+/* Os 7 dias (segunda a domingo) com os agendamentos de cada um, em ordem de hora (sem hora vai por último),
+   e os agendamentos que já passaram sem ninguém dar baixa (chegou / não compareceu). */
+function semanaAgenda(iniISO,hojeISO){
+  const ags=soDoMec(state.ordens||[]).filter(o=>osStatus(o)==='agendamento'&&o.agenda_data);
+  const porHora=(a,b)=>String(a.agenda_hora||'99:99').localeCompare(String(b.agenda_hora||'99:99'));
+  const dias=[]; for(let i=0;i<7;i++){ const iso=addDiasISO(iniISO,i); dias.push({iso, hoje:iso===hojeISO, passado:iso<hojeISO, itens:ags.filter(o=>o.agenda_data===iso).sort(porHora)}); }
+  const pendentes=ags.filter(o=>o.agenda_data<hojeISO).sort((a,b)=>String(a.agenda_data).localeCompare(String(b.agenda_data))||porHora(a,b));
+  return { dias, pendentes, total:dias.reduce((s,d)=>s+d.itens.length,0) };
+}
+let agendaIni=null;
+function abrirAgenda(){ agendaIni=inicioSemana(toISO(hoje())); goTab('agenda'); }
+function agendaSemana(delta){ agendaIni=delta===0?inicioSemana(toISO(hoje())):addDiasISO(agendaIni||inicioSemana(toISO(hoje())),7*delta); renderAgenda(); }
+function renderAgenda(){ const box=document.getElementById('agendaBox'); if(!box) return;
+  const h=toISO(hoje()); if(!agendaIni) agendaIni=inicioSemana(h);
+  const r=semanaAgenda(agendaIni,h); const podeEditar=pode('editar');
+  const d0=parseISO(r.dias[0].iso), d6=parseISO(r.dias[6].iso);
+  const mes=d=>d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
+  const titulo=d0.getDate()+(d0.getMonth()!==d6.getMonth()?' '+mes(d0):'')+' – '+d6.getDate()+' '+mes(d6);
+  const item=o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
+    return `<button type="button" class="ag-item" onclick='agendaAcoes("${o.id}")'><div class="ah">${o.agenda_hora?esc(o.agenda_hora):'sem hora'}</div><div class="at">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="as">${esc((c&&c.nome)||'—')}${o.reclamacao?' · '+esc(o.reclamacao):''}</div></button>`; };
+  const pend=r.pendentes.length?`<div class="ag-pend"><div style="font-weight:700;color:var(--amber);margin-bottom:6px">⚠️ ${r.pendentes.length===1?'1 agendamento já passou':r.pendentes.length+' agendamentos já passaram'} sem baixa</div><div class="hint" style="margin:0 0 8px">Marque se o carro chegou, se o cliente não veio ou reagende.</div><div class="ag-pend-lista">${r.pendentes.slice(0,10).map(o=>{ return item(o).replace('<div class="ah">','<div class="ah">'+fmtBR(parseISO(o.agenda_data))+' · '); }).join('')}</div></div>`:'';
+  const dias=r.dias.map(d=>{ const dt=parseISO(d.iso); const nome=dt.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
+    return `<div class="ag-dia${d.hoje?' hoje':''}${d.passado?' passado':''}"><div class="ag-dia-cab"><div><b>${d.hoje?'Hoje':esc(nome)}</b> <span>${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}</span></div>${podeEditar&&!d.passado?`<button type="button" class="ag-mais" title="Agendar neste dia" aria-label="Agendar em ${fmtBR(dt)}" onclick='agendarNoDia("${d.iso}")'>+</button>`:''}</div>
+      ${d.itens.length?d.itens.map(item).join(''):'<div class="ag-vazio">—</div>'}</div>`; }).join('');
+  box.innerHTML=`<div class="ag-nav"><button class="btn sm ghost" onclick="agendaSemana(-1)" aria-label="Semana anterior">‹ Anterior</button><div class="ag-titulo">${esc(titulo)}</div><button class="btn sm ghost" onclick="agendaSemana(1)" aria-label="Próxima semana">Próxima ›</button><button class="btn sm" onclick="agendaSemana(0)">Hoje</button></div>
+    ${pend}<div class="hint" style="margin:0 2px 8px">${r.total?(r.total===1?'1 agendamento':r.total+' agendamentos')+' nesta semana.':'Nenhum agendamento nesta semana.'}</div><div class="ag-semana">${dias}</div>`;
+}
+function agendarNoDia(iso){ openAgendamento(null); const el=document.getElementById('agData'); if(el) el.value=iso; }
+function agendaAcoes(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const ed=pode('editar');
+  openModal(`<h3>${esc(v?nomeVeiculo(v):'Agendamento')}${v&&v.placa?' · '+esc(v.placa):''}</h3>
+    <p class="sub">${esc((c&&c.nome)||'—')} · ${o.agenda_data?fmtBR(parseISO(o.agenda_data)):''}${o.agenda_hora?' às '+esc(o.agenda_hora):''}${o.reclamacao?'<br>'+esc(o.reclamacao):''}</p>
+    <div style="display:grid;gap:8px;margin-top:6px">
+      ${ed?`<button class="btn green" onclick='closeModal(); carroChegou("${o.id}")'>🚗 Carro chegou</button>
+      <button class="btn" onclick='closeModal(); reagendarOS("${o.id}")'>📅 Reagendar</button>
+      <button class="btn ghost" onclick='closeModal(); marcarFaltou("${o.id}")'>Não compareceu</button>`:''}
+      <button class="btn ghost" onclick='closeModal(); go("os","${o.id}")'>Abrir a OS</button>
+    </div>
+    <div class="form-actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`); }
 function painelDoDiaHtml(){
   const h=toISO(hoje()); const r=resumoDoDia(h);
   const dSem=hoje().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
@@ -1355,7 +1423,7 @@ function painelDoDiaHtml(){
   const ops=`<div class="dia-grid">
     ${card('', '🔧','Na oficina',r.naOficina, r.naOficina?`<b>${r.aguardando}</b> aguardando orçamento · <b>${r.andamento}</b> em andamento`:'nenhum carro agora', "abrirOrdensFiltro('andamento')")}
     ${card(r.liberados?'pronto':'', '🚗','Prontos p/ entrega',r.liberados, r.liberados?(verValores&&r.aReceberLiberados>0?'a receber <b>'+moneyFmt(r.aReceberLiberados)+'</b>':'avise o cliente'):'nenhum esperando', "abrirOrdensFiltro('liberado')")}
-    ${card(r.agendaAtrasada?'atencao':'', '📅','Agenda de hoje',r.agendaHoje.length, (agHoje||(r.agendaHoje.length?'':'nada marcado'))+(r.agendaAmanha?`${agHoje||!r.agendaHoje.length?' · ':''}amanhã: <b>${r.agendaAmanha}</b>`:'')+(r.agendaAtrasada?` · <span class="neg">${plural(r.agendaAtrasada,'atrasado','atrasados')}</span>`:''), "abrirOrdensFiltro('agendamento')")}
+    ${card(r.agendaAtrasada?'atencao':'', '📅','Agenda de hoje',r.agendaHoje.length, (agHoje||(r.agendaHoje.length?'':'nada marcado'))+(r.agendaAmanha?`${agHoje||!r.agendaHoje.length?' · ':''}amanhã: <b>${r.agendaAmanha}</b>`:'')+(r.agendaAtrasada?` · <span class="neg">${plural(r.agendaAtrasada,'atrasado','atrasados')}</span>`:''), "abrirAgenda()")}
     ${card(r.parados?'atencao':'', '⏳','Orçamentos parados',r.parados, r.parados?`há 2 dias ou mais · o mais antigo: <b>${plural(r.maisAntigoDias,'dia','dias')}</b>`:'nenhum parado', "abrirOrdensFiltro('aguardando')")}
   </div>`;
   if(!verValores) return head+ops;
