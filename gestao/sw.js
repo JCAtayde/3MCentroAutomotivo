@@ -4,7 +4,7 @@
    - Estilos e código (app.css, contas.js, app.js): rede primeiro; sem internet, a última cópia salva,
      para o app continuar abrindo offline junto com a página.
    - Ícones e manifest ficam guardados para o app abrir rápido. */
-const CACHE = 'oficina-3m-v2';
+const CACHE = 'oficina-3m-v3';
 const CODIGO = ['/gestao/app.css', '/gestao/contas.js', '/gestao/app.js'];
 const FIXOS = ['/gestao/manifest.webmanifest', '/gestao/icones/icone-192.png', '/gestao/icones/icone-512.png', '/gestao/icones/apple-touch-icon.png'];
 
@@ -39,7 +39,9 @@ self.addEventListener('fetch', e => {
 
   if (CODIGO.includes(url.pathname)) {
     // Rede primeiro (sempre a versão publicada); guarda a cópia para abrir sem internet.
-    e.respondWith(fetch(req).then(res => {
+    // cache:'no-cache' = confere com o servidor mesmo se o navegador tiver cópia: a Cloudflare manda guardar
+    // js/css por 4 h e, logo depois de publicar, pode entregar o arquivo antigo uma vez.
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       if (res.ok && res.type === 'basic' && !res.redirected) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(url.pathname, copia)); }
       return res;
     }).catch(() => caches.match(url.pathname).then(r => r || Response.error())));
