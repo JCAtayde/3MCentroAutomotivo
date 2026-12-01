@@ -6,6 +6,7 @@
  * O que cada login recebe e pode gravar é conferido aqui (functions/_lib/permissoes.js),
  * não só na tela: o mecânico recebe só as OS dele e ninguém exclui sem a permissão "Excluir".
  */
+import { SQL_TABELA_LIXEIRA, linhasLixeira, ordemRestauracao, NOME_TABELA } from '../../_lib/lixeira.js';
 import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
 
 const SCHEMA = {
@@ -31,6 +32,7 @@ export async function onRequest(context) {
   const DB = env.DB;
   if (!DB) return jsonResp({ error: 'Banco D1 não conectado (binding DB ausente).' }, 500);
   await DB.prepare('CREATE TABLE IF NOT EXISTS logs (id TEXT PRIMARY KEY, quando INTEGER, quem TEXT, quem_nome TEXT, acao TEXT, alvo TEXT, detalhe TEXT)').run();
+  await DB.prepare(SQL_TABELA_LIXEIRA).run();
   // Coluna de "não compareceu" (adicionada de forma segura; ignora se já existir)
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN faltou TEXT').run(); } catch (e) { /* coluna já existe */ }
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN motivo_rejeicao TEXT').run(); } catch (e) { /* coluna já existe */ }
@@ -93,6 +95,18 @@ export async function onRequest(context) {
       return jsonResp({ ok: true });
     }
 
+    // Lixeira: só o administrador vê e restaura.
+    if (request.method === 'GET' && acao === 'lixeira') {
+      if (!perm.admin) return jsonResp({ error: 'Só o administrador vê a lixeira.' }, 403);
+      const r = await DB.prepare('SELECT id, tabela, registro_id, grupo, rotulo, quem_nome, quando, restaurado_em, restaurado_por FROM lixeira ORDER BY quando DESC LIMIT 1000').all();
+      return jsonResp({ itens: (r.results || []).map(i => ({ ...i, tipo: NOME_TABELA[i.tabela] || i.tabela })) });
+    }
+    if (request.method === 'POST' && acao === 'restaurar') {
+      if (!perm.admin) return jsonResp({ error: 'Só o administrador restaura da lixeira.' }, 403);
+      const body = await request.json().catch(() => ({}));
+      return jsonResp(await restaurar(DB, String(body.grupo || ''), usuario));
+    }
+
     if (request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       // Gravação sem permissão é descartada sem erro (ok + ignorado), para a sincronização do aparelho
@@ -109,7 +123,7 @@ export async function onRequest(context) {
       if (acao === 'delete') {
         if (!SCHEMA[body.table]) return jsonResp({ error: 'tabela inválida' }, 400);
         if (!podeExcluir(body.table, perm)) return jsonResp({ ok: true, ignorado: true, motivo: 'sem permissão para excluir' });
-        await deleteRows(DB, body.table, body.ids || []); return jsonResp({ ok: true });
+        const n = await deleteRows(DB, body.table, (body.ids || []).map(String), usuario); return jsonResp({ ok: true, na_lixeira: n });
       }
       if (acao === 'config')  {
         await saveConfig(DB, conferirConfig(body.config || {}, perm)); return jsonResp({ ok: true });
@@ -156,22 +170,63 @@ async function upsertRows(DB, table, rows, soColunas) {
   await DB.batch(stmts);
 }
 
-async function deleteRows(DB, table, ids) {
+/**
+ * Exclui guardando antes uma cópia de cada linha na lixeira (no mesmo lote: ou faz tudo ou nada).
+ * Cliente leva junto carros e OS; carro leva junto as OS. Devolve quantas linhas foram para a lixeira.
+ */
+async function deleteRows(DB, table, ids, quem) {
   if (!SCHEMA[table]) throw new Error('tabela inválida: ' + table);
-  if (!ids.length) return;
-  const q = ids.map(() => '?').join(',');
-  const stmts = [];
+  ids = [...new Set(ids)].filter(Boolean);
+  if (!ids.length) return 0;
+  const lista = (sql, vals) => vals.length ? DB.prepare(sql.replace('(?)', '(' + vals.map(() => '?').join(',') + ')')).bind(...vals).all().then(r => r.results || []) : Promise.resolve([]);
+  let clientes = [], veiculos = [], ordens = [], outros = [];
   if (table === 'clientes') {
-    stmts.push(DB.prepare(`DELETE FROM ordens WHERE veiculo_id IN (SELECT id FROM veiculos WHERE cliente_id IN (${q}))`).bind(...ids));
-    stmts.push(DB.prepare(`DELETE FROM veiculos WHERE cliente_id IN (${q})`).bind(...ids));
-    stmts.push(DB.prepare(`DELETE FROM clientes WHERE id IN (${q})`).bind(...ids));
+    clientes = await lista('SELECT * FROM clientes WHERE id IN (?)', ids);
+    veiculos = await lista('SELECT * FROM veiculos WHERE cliente_id IN (?)', ids);
+    ordens = await lista('SELECT * FROM ordens WHERE veiculo_id IN (?)', veiculos.map(v => v.id));
   } else if (table === 'veiculos') {
-    stmts.push(DB.prepare(`DELETE FROM ordens WHERE veiculo_id IN (${q})`).bind(...ids));
-    stmts.push(DB.prepare(`DELETE FROM veiculos WHERE id IN (${q})`).bind(...ids));
+    veiculos = await lista('SELECT * FROM veiculos WHERE id IN (?)', ids);
+    ordens = await lista('SELECT * FROM ordens WHERE veiculo_id IN (?)', ids);
   } else {
-    stmts.push(DB.prepare(`DELETE FROM ${table} WHERE id IN (${q})`).bind(...ids));
+    outros = await lista(`SELECT * FROM ${table} WHERE id IN (?)`, ids);
   }
+  const apagados = [...clientes.map(l => ({ tabela: 'clientes', linha: l })), ...veiculos.map(l => ({ tabela: 'veiculos', linha: l })),
+    ...ordens.map(l => ({ tabela: 'ordens', linha: l })), ...outros.map(l => ({ tabela: table, linha: l }))];
+  if (!apagados.length) return 0;
+  const grupo = crypto.randomUUID();
+  const stmts = linhasLixeira(apagados, quem, grupo).map(x => DB.prepare(
+    'INSERT INTO lixeira (id,tabela,registro_id,dados,grupo,rotulo,quem,quem_nome,quando) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(x.id, x.tabela, x.registro_id, x.dados, x.grupo, x.rotulo, x.quem, x.quem_nome, x.quando));
+  for (const { tabela, linha } of apagados) stmts.push(DB.prepare(`DELETE FROM ${tabela} WHERE id=?`).bind(linha.id));
   await DB.batch(stmts);
+  return apagados.length;
+}
+
+/** Devolve um grupo da lixeira para o lugar. O que já existe de novo com o mesmo id não é sobrescrito. */
+async function restaurar(DB, grupo, quem) {
+  if (!grupo) return { error: 'Informe o que restaurar.' };
+  const r = await DB.prepare('SELECT * FROM lixeira WHERE grupo=? AND restaurado_em IS NULL').bind(grupo).all();
+  const linhas = ordemRestauracao(r.results || []).filter(l => SCHEMA[l.tabela]);
+  if (!linhas.length) return { ok: true, restaurados: 0, ja_existiam: 0 };
+  const colunasDe = {};
+  for (const t of new Set(linhas.map(l => l.tabela))) {
+    const info = await DB.prepare(`PRAGMA table_info(${t})`).all();
+    colunasDe[t] = new Set((info.results || []).map(c => c.name));
+  }
+  const stmts = linhas.map(l => {
+    const dados = JSON.parse(l.dados || '{}');
+    const cols = Object.keys(dados).filter(c => colunasDe[l.tabela].has(c));
+    return DB.prepare(`INSERT OR IGNORE INTO ${l.tabela} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map(c => dados[c]));
+  });
+  const res = await DB.batch(stmts);
+  const restaurados = res.filter(x => x.meta && x.meta.changes > 0).length;
+  const agora = Date.now();
+  await DB.batch([
+    DB.prepare('UPDATE lixeira SET restaurado_em=?, restaurado_por=? WHERE grupo=? AND restaurado_em IS NULL').bind(agora, (quem && quem.nome) || '', grupo),
+    DB.prepare('INSERT INTO logs (id,quando,quem,quem_nome,acao,alvo,detalhe) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), agora, (quem && quem.id) || '',
+      (quem && quem.nome) || '', 'Restaurou da lixeira', linhas[0].rotulo || '', restaurados + ' registro(s) restaurado(s)' + (linhas.length - restaurados ? ', ' + (linhas.length - restaurados) + ' já existiam' : '')),
+  ]);
+  return { ok: true, restaurados, ja_existiam: linhas.length - restaurados };
 }
 
 async function saveConfig(DB, config) {
