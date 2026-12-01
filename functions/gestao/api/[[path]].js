@@ -6,7 +6,8 @@
  * O que cada login recebe e pode gravar é conferido aqui (functions/_lib/permissoes.js),
  * não só na tela: o mecânico recebe só as OS dele e ninguém exclui sem a permissão "Excluir".
  */
-import { SQL_TABELA_LIXEIRA, linhasLixeira, ordemRestauracao, NOME_TABELA } from '../../_lib/lixeira.js';
+import { SQL_TABELA_LIXEIRA, linhasLixeira, ordemRestauracao, NOME_TABELA, rotulo } from '../../_lib/lixeira.js';
+import { SQL_TABELA_HISTORICO, JANELA_MS, diffLinha, mesclar, resumo } from '../../_lib/historico.js';
 import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
 
 const SCHEMA = {
@@ -33,6 +34,7 @@ export async function onRequest(context) {
   if (!DB) return jsonResp({ error: 'Banco D1 não conectado (binding DB ausente).' }, 500);
   await DB.prepare('CREATE TABLE IF NOT EXISTS logs (id TEXT PRIMARY KEY, quando INTEGER, quem TEXT, quem_nome TEXT, acao TEXT, alvo TEXT, detalhe TEXT)').run();
   await DB.prepare(SQL_TABELA_LIXEIRA).run();
+  await DB.batch(SQL_TABELA_HISTORICO.map(q => DB.prepare(q)));
   // Coluna de "não compareceu" (adicionada de forma segura; ignora se já existir)
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN faltou TEXT').run(); } catch (e) { /* coluna já existe */ }
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN motivo_rejeicao TEXT').run(); } catch (e) { /* coluna já existe */ }
@@ -101,6 +103,15 @@ export async function onRequest(context) {
       const r = await DB.prepare('SELECT id, tabela, registro_id, grupo, rotulo, quem_nome, quando, restaurado_em, restaurado_por FROM lixeira ORDER BY quando DESC LIMIT 1000').all();
       return jsonResp({ itens: (r.results || []).map(i => ({ ...i, tipo: NOME_TABELA[i.tabela] || i.tabela })) });
     }
+    // Histórico gravado pelo servidor: administrador ou quem tem "Registro de auditoria".
+    if (request.method === 'GET' && acao === 'historico') {
+      if (!perm.admin && !perm.flags.auditoria) return jsonResp({ error: 'Sem permissão para o histórico.' }, 403);
+      const tab = url.searchParams.get('tabela'), id = url.searchParams.get('id');
+      const r = tab && id
+        ? await DB.prepare('SELECT * FROM historico WHERE tabela=? AND registro_id=? ORDER BY quando DESC LIMIT 300').bind(tab, id).all()
+        : await DB.prepare('SELECT * FROM historico ORDER BY quando DESC LIMIT 500').all();
+      return jsonResp({ itens: (r.results || []).map(h => { const m = parse(h.mudancas, []); return { ...h, mudancas: m, resumo: resumo(m), tipo: NOME_TABELA[h.tabela] || h.tabela }; }) });
+    }
     if (request.method === 'POST' && acao === 'restaurar') {
       if (!perm.admin) return jsonResp({ error: 'Só o administrador restaura da lixeira.' }, 403);
       const body = await request.json().catch(() => ({}));
@@ -116,14 +127,31 @@ export async function onRequest(context) {
         const rows = Array.isArray(body.rows) ? body.rows.filter(r => r && r.id) : [];
         const existentes = await existentesParaConferir(DB, body.table, rows, perm);
         const c = conferirGravacao(body.table, rows, perm, existentes);
+        const antes = c.linhas.length ? await linhasPorId(DB, body.table, c.linhas.map(r => r.id)) : new Map();
         if (c.linhas.length) await upsertRows(DB, body.table, c.linhas, c.colunas);
         const ignorado = rows.length - c.linhas.length;
+        await anotar(DB, usuario, [
+          ...c.linhas.map(r => {
+            const a = antes.get(r.id);
+            const cols = c.colunas || SCHEMA[body.table].cols; const depois = Object.fromEntries(Object.entries(r).filter(([k]) => cols.includes(k)));
+            return a ? { tabela: body.table, registro_id: r.id, rotulo: rotulo(body.table, { ...a, ...depois }), operacao: 'alterou', mudancas: diffLinha(a, depois, SCHEMA[body.table].json) }
+              : { tabela: body.table, registro_id: r.id, rotulo: rotulo(body.table, r), operacao: 'criou', mudancas: [] };
+          }),
+          ...(ignorado ? [{ tabela: body.table, registro_id: rows.filter(r => !c.linhas.includes(r)).map(r => r.id).slice(0, 5).join(','), rotulo: '',
+            operacao: 'recusou', mudancas: [{ campo: 'motivo', de: '', para: (c.motivo || 'sem permissão') + ' (' + ignorado + ' registro(s))' }] }] : []),
+        ]);
         return jsonResp(ignorado ? { ok: true, ignorado, motivo: c.motivo || 'sem permissão' } : { ok: true });
       }
       if (acao === 'delete') {
         if (!SCHEMA[body.table]) return jsonResp({ error: 'tabela inválida' }, 400);
-        if (!podeExcluir(body.table, perm)) return jsonResp({ ok: true, ignorado: true, motivo: 'sem permissão para excluir' });
-        const n = await deleteRows(DB, body.table, (body.ids || []).map(String), usuario); return jsonResp({ ok: true, na_lixeira: n });
+        const ids = (body.ids || []).map(String);
+        if (!podeExcluir(body.table, perm)) {
+          await anotar(DB, usuario, [{ tabela: body.table, registro_id: ids.slice(0, 5).join(','), rotulo: '', operacao: 'recusou', mudancas: [{ campo: 'motivo', de: '', para: 'tentou excluir sem permissão (' + ids.length + ' registro(s))' }] }]);
+          return jsonResp({ ok: true, ignorado: true, motivo: 'sem permissão para excluir' });
+        }
+        const apagados = await deleteRows(DB, body.table, ids, usuario);
+        await anotar(DB, usuario, apagados.map(a => ({ tabela: a.tabela, registro_id: String(a.linha.id), rotulo: rotulo(a.tabela, a.linha), operacao: 'excluiu', mudancas: [] })));
+        return jsonResp({ ok: true, na_lixeira: apagados.length });
       }
       if (acao === 'config')  {
         await saveConfig(DB, conferirConfig(body.config || {}, perm)); return jsonResp({ ok: true });
@@ -138,6 +166,45 @@ export async function onRequest(context) {
   } catch (e) {
     return jsonResp({ error: String((e && e.message) || e) }, 500);
   }
+}
+
+/** Linhas atuais do banco por id (em lotes: o D1 aceita até 100 valores por consulta). */
+async function linhasPorId(DB, table, ids) {
+  const mapa = new Map(); ids = [...new Set(ids)];
+  for (let i = 0; i < ids.length; i += 90) {
+    const parte = ids.slice(i, i + 90);
+    const r = await DB.prepare(`SELECT * FROM ${table} WHERE id IN (${parte.map(() => '?').join(',')})`).bind(...parte).all();
+    (r.results || []).forEach(l => mapa.set(l.id, l));
+  }
+  return mapa;
+}
+
+/**
+ * Anota no histórico. Alteração da mesma pessoa no mesmo registro dentro da janela vira a mesma linha.
+ * Nunca derruba a gravação: se o histórico falhar, a gravação já feita continua valendo.
+ */
+async function anotar(DB, quem, entradas) {
+  try {
+    entradas = (entradas || []).filter(e => e && (e.operacao !== 'alterou' || (e.mudancas && e.mudancas.length)));
+    if (!entradas.length) return;
+    const agora = Date.now(), qid = (quem && quem.id) || '', qnome = (quem && quem.nome) || '';
+    const stmts = [];
+    for (const e of entradas) {
+      if (e.operacao === 'alterou' && entradas.length <= 30) {
+        const ult = await DB.prepare("SELECT id, mudancas FROM historico WHERE tabela=? AND registro_id=? AND quem=? AND operacao='alterou' AND ate>? ORDER BY ate DESC LIMIT 1")
+          .bind(e.tabela, e.registro_id, qid, agora - JANELA_MS).first();
+        if (ult) {
+          const m = mesclar(parse(ult.mudancas, []), e.mudancas);
+          stmts.push(m.length ? DB.prepare('UPDATE historico SET ate=?, mudancas=?, rotulo=? WHERE id=?').bind(agora, JSON.stringify(m), String(e.rotulo || '').slice(0, 300), ult.id)
+            : DB.prepare('DELETE FROM historico WHERE id=?').bind(ult.id)); // voltou ao que era: some
+          continue;
+        }
+      }
+      stmts.push(DB.prepare('INSERT INTO historico (id,quando,ate,quem,quem_nome,tabela,registro_id,rotulo,operacao,mudancas) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .bind(crypto.randomUUID(), agora, agora, qid, qnome, e.tabela, String(e.registro_id || ''), String(e.rotulo || '').slice(0, 300), e.operacao, JSON.stringify(e.mudancas || [])));
+    }
+    if (stmts.length) await DB.batch(stmts);
+  } catch (err) { /* o histórico não pode impedir o trabalho */ }
 }
 
 /** Para o mecânico: as OS que ele quer gravar, como estão no banco (para saber se são dele). */
@@ -177,7 +244,7 @@ async function upsertRows(DB, table, rows, soColunas) {
 async function deleteRows(DB, table, ids, quem) {
   if (!SCHEMA[table]) throw new Error('tabela inválida: ' + table);
   ids = [...new Set(ids)].filter(Boolean);
-  if (!ids.length) return 0;
+  if (!ids.length) return [];
   const lista = (sql, vals) => vals.length ? DB.prepare(sql.replace('(?)', '(' + vals.map(() => '?').join(',') + ')')).bind(...vals).all().then(r => r.results || []) : Promise.resolve([]);
   let clientes = [], veiculos = [], ordens = [], outros = [];
   if (table === 'clientes') {
@@ -192,14 +259,14 @@ async function deleteRows(DB, table, ids, quem) {
   }
   const apagados = [...clientes.map(l => ({ tabela: 'clientes', linha: l })), ...veiculos.map(l => ({ tabela: 'veiculos', linha: l })),
     ...ordens.map(l => ({ tabela: 'ordens', linha: l })), ...outros.map(l => ({ tabela: table, linha: l }))];
-  if (!apagados.length) return 0;
+  if (!apagados.length) return [];
   const grupo = crypto.randomUUID();
   const stmts = linhasLixeira(apagados, quem, grupo).map(x => DB.prepare(
     'INSERT INTO lixeira (id,tabela,registro_id,dados,grupo,rotulo,quem,quem_nome,quando) VALUES (?,?,?,?,?,?,?,?,?)')
     .bind(x.id, x.tabela, x.registro_id, x.dados, x.grupo, x.rotulo, x.quem, x.quem_nome, x.quando));
   for (const { tabela, linha } of apagados) stmts.push(DB.prepare(`DELETE FROM ${tabela} WHERE id=?`).bind(linha.id));
   await DB.batch(stmts);
-  return apagados.length;
+  return apagados;
 }
 
 /** Devolve um grupo da lixeira para o lugar. O que já existe de novo com o mesmo id não é sobrescrito. */
@@ -226,6 +293,7 @@ async function restaurar(DB, grupo, quem) {
     DB.prepare('INSERT INTO logs (id,quando,quem,quem_nome,acao,alvo,detalhe) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), agora, (quem && quem.id) || '',
       (quem && quem.nome) || '', 'Restaurou da lixeira', linhas[0].rotulo || '', restaurados + ' registro(s) restaurado(s)' + (linhas.length - restaurados ? ', ' + (linhas.length - restaurados) + ' já existiam' : '')),
   ]);
+  await anotar(DB, quem, linhas.map(l => ({ tabela: l.tabela, registro_id: l.registro_id, rotulo: l.rotulo, operacao: 'restaurou', mudancas: [] })));
   return { ok: true, restaurados, ja_existiam: linhas.length - restaurados };
 }
 
