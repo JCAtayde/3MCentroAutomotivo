@@ -1,4 +1,4 @@
-// Lê as funções de conta direto do gestao/index.html (o mesmo arquivo que vai para o ar) e as roda
+// Lê as funções de conta direto dos arquivos do /gestao (os mesmos que vão para o ar) e as roda
 // isoladas, sem navegador e sem banco. Assim o teste confere exatamente o código publicado.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,8 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HTML = fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8');
+// O sistema fica em index.html (estrutura) + contas.js + app.js: lê os três, na ordem em que a página carrega.
+const HTML = ['index.html', 'contas.js', 'app.js'].map(f => fs.readFileSync(path.join(RAIZ, 'gestao', f), 'utf8')).join('\n');
 
 // Acha "function nome(" (ou "const nome=") no começo de uma declaração e devolve o texto até a chave/; que fecha.
 function trecho(nome) {

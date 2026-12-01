@@ -15,6 +15,16 @@
   Content-Type: application/manifest+json
   Cache-Control: no-cache
 
+# estilos e código do app: o navegador confere a versão a cada abertura (responde rápido se não mudou)
+/gestao/app.css
+  Cache-Control: no-cache
+
+/gestao/app.js
+  Cache-Control: no-cache
+
+/gestao/contas.js
+  Cache-Control: no-cache
+
 # app da Área do Cliente no celular
 /cliente/sw.js
   Cache-Control: no-cache

@@ -1,12 +1,15 @@
 /* Service worker do app da oficina (/gestao).
    - A API (/gestao/api/...) e tudo que não é GET passam direto, sem cache: os dados sempre vêm do servidor.
    - A página abre pela rede; sem internet, abre a última cópia salva (os dados ficam no cache local do próprio app).
+   - Estilos e código (app.css, contas.js, app.js): rede primeiro; sem internet, a última cópia salva,
+     para o app continuar abrindo offline junto com a página.
    - Ícones e manifest ficam guardados para o app abrir rápido. */
-const CACHE = 'oficina-3m-v1';
+const CACHE = 'oficina-3m-v2';
+const CODIGO = ['/gestao/app.css', '/gestao/contas.js', '/gestao/app.js'];
 const FIXOS = ['/gestao/manifest.webmanifest', '/gestao/icones/icone-192.png', '/gestao/icones/icone-512.png', '/gestao/icones/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FIXOS)).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll([...FIXOS, ...CODIGO])).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -31,6 +34,15 @@ self.addEventListener('fetch', e => {
       }
       return res;
     }).catch(() => caches.match('/gestao/').then(r => r || Response.error())));
+    return;
+  }
+
+  if (CODIGO.includes(url.pathname)) {
+    // Rede primeiro (sempre a versão publicada); guarda a cópia para abrir sem internet.
+    e.respondWith(fetch(req).then(res => {
+      if (res.ok && res.type === 'basic' && !res.redirected) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(url.pathname, copia)); }
+      return res;
+    }).catch(() => caches.match(url.pathname).then(r => r || Response.error())));
     return;
   }
 

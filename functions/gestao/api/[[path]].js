@@ -86,7 +86,7 @@ export async function onRequest(context) {
         fornecedores: (forn.results || []),
         logs: (lgs.results || []),
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
-        app_versao: '2026-12-01.1',
+        app_versao: '2026-12-01.2',
         config,
       }, perm, usuario && usuario.id));
     }
