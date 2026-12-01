@@ -1,0 +1,7 @@
+#!/bin/sh
+# Antes de publicar (git push), faz uma cópia do banco e das fotos. Se o backup falhar, não publica.
+# Instalar neste computador:  cp scripts/backup/pre-push .git/hooks/pre-push
+node scripts/backup/backup.mjs --motivo "antes de publicar" || {
+  echo "Backup falhou: publicação cancelada. Veja C:\SITES\Dados oficina\Backup do sistema\backup.log"
+  exit 1
+}

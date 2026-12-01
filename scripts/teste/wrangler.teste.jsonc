@@ -1,0 +1,10 @@
+// Só para o sistema de TESTE local (scripts/teste/criar-banco-teste.mjs). Não é a configuração do site:
+// o site em produção usa os bindings do painel do Cloudflare Pages. O id abaixo é fictício e só existe
+// no seu computador (pasta .wrangler/teste) — o mesmo que o "gestao-teste" do .claude/launch.json usa.
+{
+  "name": "oficina-3m-teste-local",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "oficina-3m-teste", "database_id": "teste-local-oficina" }
+  ]
+}
