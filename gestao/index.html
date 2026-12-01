@@ -45,6 +45,22 @@
   .brand h1{font-family:var(--disp); font-weight:700; font-size:18px; margin:0; letter-spacing:.3px; line-height:1}
   .brand small{color:var(--muted); font-size:11.5px; letter-spacing:.4px; text-transform:uppercase}
   .top .spacer{flex:1}
+  /* Busca única: botão no cabeçalho e janela de resultados */
+  .busca-btn{flex:none; width:38px; height:38px; border-radius:50%; border:1px solid var(--line2); background:var(--panel2); color:var(--muted); cursor:pointer; display:grid; place-items:center; padding:0}
+  .busca-btn svg{width:18px; height:18px} .busca-btn:hover{color:var(--txt); border-color:var(--gold)}
+  .busca-btn:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+  .busca-campo{display:flex; align-items:center; gap:10px; background:var(--bg2); border:1px solid var(--line2); border-radius:12px; padding:0 12px; margin-bottom:10px}
+  .busca-campo:focus-within{border-color:var(--gold)}
+  .busca-campo svg{width:18px; height:18px; color:var(--muted); flex:none}
+  .busca-campo input{flex:1; background:none; border:0; outline:none; color:var(--txt); font-size:16px; padding:13px 0; min-width:0}
+  .busca-grupo{color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; margin:14px 2px 6px}
+  .busca-res{max-height:min(62vh,560px); overflow:auto; margin:0 -4px; padding:0 4px}
+  .busca-item{display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; color:var(--txt); font:inherit; cursor:pointer; margin-bottom:6px}
+  .busca-item:hover,.busca-item.ativo{border-color:var(--gold)}
+  .busca-item .bi-main{flex:1; min-width:0} .busca-item .bi-t{font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .busca-item .bi-s{color:var(--muted); font-size:12.5px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .busca-item mark{background:rgba(232,178,58,.25); color:inherit; border-radius:3px; padding:0 1px}
+  .busca-dica{color:var(--muted); font-size:12.5px; margin:6px 2px}
   /* Botão da conta: inicial do nome + bolinha da sincronização; abre o menu (trocar senha, instalar, sair) */
   .user-wrap{position:relative; flex:none}
   .user-btn{position:relative; width:38px; height:38px; border-radius:50%; border:1px solid var(--line2); background:var(--panel2); color:var(--txt);
@@ -338,6 +354,10 @@
   @media(min-width:640px){ .overlay{align-items:center; padding:20px} }
   .modal{background:var(--bg2); border:1px solid var(--line2); width:100%; max-width:580px; border-radius:18px 18px 0 0; padding:20px; max-height:92vh; overflow:auto}
   @media(min-width:640px){ .modal{border-radius:18px} }
+  /* Janela presa no topo (busca): no celular o teclado não cobre os resultados */
+  .overlay.topo{align-items:flex-start}
+  .overlay.topo .modal{border-radius:0 0 18px 18px; padding-top:calc(16px + env(safe-area-inset-top,0)); max-height:88vh}
+  @media(min-width:640px){ .overlay.topo{padding-top:9vh} .overlay.topo .modal{border-radius:18px; padding-top:20px} }
   .modal h3{font-family:var(--disp); font-size:21px; margin:0 0 4px; font-weight:700}
   .modal .sub{color:var(--muted); font-size:13px; margin:0 0 16px}
 
@@ -531,6 +551,8 @@
   <button class="inst-btn" onclick="instalarApp()" title="Instalar o app neste aparelho">📲 Instalar<span> app</span></button>
   <button id="leadPill" onclick="goTab('painel')" style="display:none"></button>
   <nav id="topnav"></nav>
+  <button id="buscaBtn" class="busca-btn" type="button" onclick="abrirBusca()" title="Buscar (placa, nome, telefone, CPF ou nº da OS)" aria-label="Buscar" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
   <div class="user-wrap" id="userWrap" hidden>
     <button id="userBtn" class="user-btn" type="button" onclick="alternarMenuUsuario(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu" title="Sua conta">
       <span id="userIni">?</span><span id="syncDot" class="sync-dot" title="Sincronizado"></span></button>
@@ -1266,9 +1288,9 @@ function renderPainelTopo(){
   const recent=feitos.map(o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
     return `<div class="card srv" onclick='go("os","${o.id}")'><div class="row"><div><div class="t">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?` · ${esc(v.placa)}`:''}</div><div class="s">${esc((c&&c.nome)||'—')} · ${o.data?fmtBR(parseISO(o.data)):'—'}</div></div>${podeFin?`<span class="valor-tag" style="color:var(--green)">${moneyFmt(osTotal(o))}</span>`:''}</div></div>`; }).join('');
   box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaLib+painelDoDiaHtml()+`
-    <div class="painel-search" onclick='goTab("servicos")'>
+    <div class="painel-search" role="button" tabindex="0" onclick="abrirBusca()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBusca();}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <span>Buscar cliente, placa ou serviço…</span></div>
+      <span>Buscar placa, nome, telefone, CPF ou nº da OS…</span></div>
     <div class="quick-grid">
       <div class="quick" onclick='novaOSrapida()'><div class="ic">➕</div><div class="qt">Nova OS</div><div class="qs">Abrir serviço</div></div>
       <div class="quick hero" onclick='goTab("servicos")'><div class="ic">✅</div><div class="qt">Serviços feitos</div><div class="qs">Histórico completo</div></div>
@@ -1333,6 +1355,73 @@ function painelDoDiaHtml(){
   </div>`;
   return head+ops+fin;
 }
+/* ---- Busca única: acha cliente, carro e OS por placa, nome, telefone, CPF/CNPJ ou número da OS ---- */
+function buscarTudo(q){
+  const txt=semAcento(q).trim(); const dig=String(q||'').replace(/\D/g,''); const pla=normPlaca(q);
+  const vazio={clientes:[],veiculos:[],ordens:[],total:0}; if(txt.length<2) return vazio;
+  const palavras=txt.split(/\s+/).filter(Boolean);
+  const temTodas=t=>{ const n=semAcento(t); return palavras.every(p=>n.includes(p)); };
+  const nota=(exato,comeca,contem)=>exato?3:comeca?2:contem?1:0;
+  // Clientes: nome (todas as palavras), telefone, CPF/CNPJ
+  const clientes=[]; (state.clientes||[]).forEach(c=>{ let n=0;
+    const nome=semAcento(c.nome||''), razao=semAcento(c.razao||'');
+    if(temTodas(c.nome||'')||(razao&&temTodas(c.razao||''))) n=Math.max(n, nome.startsWith(txt)||razao.startsWith(txt)?2:1);
+    if(dig.length>=4){ [c.telefone1,c.telefone2,c.cpf].forEach(v=>{ const d=normDoc(v); if(d&&d.includes(dig)) n=Math.max(n, d===dig||d.endsWith(dig)?3:1); }); }
+    if(n) clientes.push({c,n}); });
+  // Carros: placa (sem traço), modelo
+  const veiculos=[]; (state.veiculos||[]).forEach(v=>{ let n=0; const p=normPlaca(v.placa);
+    if(pla.length>=3&&p&&p.includes(pla)) n=nota(p===pla,p.startsWith(pla),true)+1;
+    if(!n&&temTodas((v.modelo||'')+' '+(v.ano||''))) n=1;
+    if(n) veiculos.push({v,n}); });
+  // OS: número (código) e as OS dos carros/clientes achados
+  const ordensVis=soDoMec(state.ordens||[]); const ordens=[]; const vistos=new Set();
+  const cod=semAcento(q).replace(/\s+/g,'');
+  ordensVis.forEach(o=>{ const k=semAcento(o.codigo||''); if(k&&cod.length>=2&&k.includes(cod)){ ordens.push({o,n:k===cod?5:k.startsWith(cod)?4:2}); vistos.add(o.id); } });
+  const vIds=new Set(veiculos.filter(x=>x.n>=2).map(x=>x.v.id)); // placa achada: mostra as OS do carro
+  clientes.filter(x=>x.n>=2).forEach(x=>veiculosDe(x.c.id).forEach(v=>vIds.add(v.id)));
+  ordensVis.filter(o=>vIds.has(o.veiculo_id)&&!vistos.has(o.id)).forEach(o=>ordens.push({o,n:1}));
+  const ord=(a,b,fa,fb)=>b.n-a.n||fa.localeCompare(fb);
+  clientes.sort((a,b)=>ord(a,b,a.c.nome||'',b.c.nome||'')); veiculos.sort((a,b)=>ord(a,b,a.v.placa||'',b.v.placa||''));
+  ordens.sort((a,b)=>b.n-a.n||String(b.o.data||'').localeCompare(String(a.o.data||'')));
+  const r={clientes:clientes.slice(0,8).map(x=>x.c), veiculos:veiculos.slice(0,8).map(x=>x.v), ordens:ordens.slice(0,8).map(x=>x.o)};
+  r.total=r.clientes.length+r.veiculos.length+r.ordens.length; return r;
+}
+let buscaTimer=null, buscaSel=0;
+function abrirBusca(inicial){ if(!usuarioAtual) return;
+  openModal(`<h3 style="margin-bottom:10px">Buscar</h3>
+    <div class="busca-campo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="buscaQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Placa, nome, telefone, CPF ou nº da OS" value="${esc(inicial||'')}" oninput="buscaDigitou()" onkeydown="buscaTecla(event)" aria-label="Buscar"></div>
+    <div id="buscaRes" class="busca-res" role="listbox" aria-label="Resultados"></div>
+    <div class="form-actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>`);
+  modalOpts={persist:false}; document.getElementById('overlay').classList.add('topo');
+  const i=document.getElementById('buscaQ'); if(i){ i.focus(); i.select(); }
+  mostrarResultadosBusca(); }
+function buscaDigitou(){ clearTimeout(buscaTimer); buscaTimer=setTimeout(()=>{ buscaSel=0; mostrarResultadosBusca(); },120); }
+function marcar(t,q){ t=String(t||''); const n=semAcento(q).trim(); if(n.length<2) return esc(t); const base=semAcento(t); const i=base.indexOf(n);
+  return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+n.length))+'</mark>'+esc(t.slice(i+n.length)); }
+function mostrarResultadosBusca(){ const box=document.getElementById('buscaRes'); if(!box) return; const q=val('buscaQ');
+  if(semAcento(q).trim().length<2){ box.innerHTML='<div class="busca-dica">Digite pelo menos 2 letras ou números. Exemplos: <b>ABC1D23</b>, <b>Maria</b>, os últimos dígitos do telefone, o CPF ou o número da OS.</div>'; return; }
+  const r=buscarTudo(q); const itens=[];
+  const item=(acao,t,sub,extra)=>{ itens.push(acao); return `<button type="button" class="busca-item" role="option" data-i="${itens.length-1}" onclick="buscaIr(${itens.length-1})"><div class="bi-main"><div class="bi-t">${t}</div><div class="bi-s">${sub}</div></div>${extra||''}</button>`; };
+  let h='';
+  if(r.ordens.length){ h+='<div class="busca-grupo">Ordens de serviço</div>'+r.ordens.map(o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const st=osStatus(o);
+    return item(()=>go("os",o.id), (o.codigo?'OS '+marcar(o.codigo,q)+' · ':'OS · ')+esc(v?nomeVeiculo(v):'Veículo'), esc((c&&c.nome)||'—')+(o.data?' · '+fmtBR(parseISO(o.data)):''),
+      `<span class="badge" style="border-color:${faseCor(st)};color:${faseCor(st)};flex:none">${esc(faseLabel(st))}</span>`); }).join(''); }
+  if(r.veiculos.length){ h+='<div class="busca-grupo">Veículos</div>'+r.veiculos.map(v=>{ const c=getCliente(v.cliente_id);
+    return item(()=>go("veiculo",v.id), marcar(nomeVeiculo(v),q), esc((c&&c.nome)||'sem dono')+(v.km_atual?' · '+nfmt(v.km_atual)+' km':''), v.placa?`<span class="plate" style="flex:none">${esc(v.placa)}</span>`:''); }).join(''); }
+  if(r.clientes.length){ h+='<div class="busca-grupo">Clientes</div>'+r.clientes.map(c=>{ const vs=veiculosDe(c.id);
+    return item(()=>go("cliente",c.id), marcar(c.nome||'Cliente',q), [c.telefone1,vs.length?vs.length+(vs.length===1?' veículo':' veículos'):''].filter(Boolean).map(esc).join(' · ')||'—'); }).join(''); }
+  box.innerHTML=h||`<div class="busca-dica">Nada encontrado para "<b>${esc(q)}</b>". Confira a placa ou tente parte do nome.</div>`;
+  window.__buscaAcoes=itens; buscaDestacar(); }
+function buscaDestacar(){ document.querySelectorAll('#buscaRes .busca-item').forEach((b,i)=>b.classList.toggle('ativo',i===buscaSel)); }
+function buscaTecla(e){ const n=(window.__buscaAcoes||[]).length; if(!n) return;
+  if(e.key==='ArrowDown'){ e.preventDefault(); buscaSel=(buscaSel+1)%n; buscaDestacar(); const a=document.querySelector('#buscaRes .busca-item.ativo'); if(a) a.scrollIntoView({block:'nearest'}); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); buscaSel=(buscaSel-1+n)%n; buscaDestacar(); const a=document.querySelector('#buscaRes .busca-item.ativo'); if(a) a.scrollIntoView({block:'nearest'}); }
+  else if(e.key==='Enter'){ e.preventDefault(); buscaIr(buscaSel); } }
+function buscaIr(i){ const a=(window.__buscaAcoes||[])[i]; if(typeof a!=="function") return; closeModal(); a(); }
+// Atalho no computador: "/" ou Ctrl+K abre a busca (fora de campos de texto)
+document.addEventListener('keydown',e=>{ const t=e.target; const digitando=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
+  if(((e.key==='/'&&!digitando)||((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')))&&usuarioAtual){ e.preventDefault(); abrirBusca(); } });
 function novaOSrapida(){ if(typeof novaOSchooser==='function') return novaOSchooser(); if(typeof novaOS==='function') return novaOS(); goTab('clientes'); }
 function renderPainel(){
   renderPainelTopo();
@@ -3538,13 +3627,14 @@ function emptyState(t,s){ return `<div class="empty"><svg viewBox="0 0 24 24" fi
 let modalOpts={persist:false}, modalMinimizado=false, modalSaveBtn=null;
 function openModal(html){
   const modal=document.getElementById('modal'); modal.innerHTML=html;
+  document.getElementById('overlay').classList.remove('topo');
   document.getElementById('overlay').classList.add('open');
   modalMinimizado=false; esconderPill();
   const campo=modal.querySelector('input:not([type=hidden]):not([readonly]), textarea, select');
   modalOpts={persist:!!campo};
   modalSaveBtn=[...modal.querySelectorAll('.form-actions button')].find(b=>!b.classList.contains('ghost') && !/excluir|cancelar|fechar|voltar/i.test(b.textContent)) || null;
 }
-function closeModal(){ document.getElementById('overlay').classList.remove('open'); modalMinimizado=false; modalOpts={persist:false}; modalSaveBtn=null; esconderPill(); const a=document.getElementById('askClose'); if(a) a.classList.remove('open'); }
+function closeModal(){ document.getElementById('overlay').classList.remove('open','topo'); modalMinimizado=false; modalOpts={persist:false}; modalSaveBtn=null; esconderPill(); const a=document.getElementById('askClose'); if(a) a.classList.remove('open'); }
 function minimizarModal(){ document.getElementById('overlay').classList.remove('open'); modalMinimizado=true; mostrarPill(); }
 function restaurarModal(){ if(!modalMinimizado) return; document.getElementById('overlay').classList.add('open'); modalMinimizado=false; esconderPill(); }
 function mostrarPill(){ let p=document.getElementById('modalPill'); if(!p){ p=document.createElement('div'); p.id='modalPill'; p.className='modal-pill'; p.innerHTML='📝 Continuar cadastro'; p.onclick=restaurarModal; document.body.appendChild(p); } p.style.display='flex'; }
@@ -5780,8 +5870,9 @@ async function fazerLogout(){
 function atualizarHeaderUser(){
   const wrap=document.getElementById('userWrap'); if(!wrap) return;
   fecharMenuUsuario();
-  if(!usuarioAtual){ wrap.hidden=true; return; }
-  wrap.hidden=false;
+  const bb=document.getElementById('buscaBtn');
+  if(!usuarioAtual){ wrap.hidden=true; if(bb) bb.hidden=true; return; }
+  wrap.hidden=false; if(bb) bb.hidden=false;
   const partes=String(usuarioAtual.nome||'?').trim().split(/\s+/);
   document.getElementById('userIni').textContent=(partes[0][0]||'?').toUpperCase();
   const pid=usuarioAtual.papel==='admin'?'admin':(usuarioAtual.perfil||perfilPadraoLegado(usuarioAtual)); const pf=getPerfil(pid);
