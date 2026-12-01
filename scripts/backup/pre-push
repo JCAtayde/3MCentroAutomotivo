@@ -1,6 +1,14 @@
 #!/bin/sh
-# Antes de publicar (git push), faz uma cópia do banco e das fotos. Se o backup falhar, não publica.
+# Antes de publicar (git push):
+#  1) confere as contas e o código (scripts/testes). Se algum teste falhar, não publica.
+#  2) faz uma cópia do banco e das fotos. Se o backup falhar, não publica.
 # Instalar neste computador:  cp scripts/backup/pre-push .git/hooks/pre-push
+node --test scripts/testes/*.test.mjs > /tmp/testes-3m.log 2>&1 || {
+  grep -E "^(✖|  [A-Za-z]*Error)" /tmp/testes-3m.log | head -20
+  echo "Um teste das contas falhou: publicação cancelada. Rode: node --test scripts/testes/*.test.mjs"
+  exit 1
+}
+echo "Testes das contas: todos passaram."
 node scripts/backup/backup.mjs --motivo "antes de publicar" || {
   echo "Backup falhou: publicação cancelada. Veja C:\SITES\Dados oficina\Backup do sistema\backup.log"
   exit 1

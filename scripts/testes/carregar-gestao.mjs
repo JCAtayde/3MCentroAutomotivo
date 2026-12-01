@@ -1,0 +1,51 @@
+// Lê as funções de conta direto do gestao/index.html (o mesmo arquivo que vai para o ar) e as roda
+// isoladas, sem navegador e sem banco. Assim o teste confere exatamente o código publicado.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const HTML = fs.readFileSync(path.join(RAIZ, 'gestao', 'index.html'), 'utf8');
+
+// Acha "function nome(" (ou "const nome=") no começo de uma declaração e devolve o texto até a chave/; que fecha.
+function trecho(nome) {
+  const re = new RegExp(`(^|[\\s;}])(function ${nome}\\s*\\(|const ${nome}\\s*=)`, 'm');
+  const m = re.exec(HTML);
+  if (!m) throw new Error(`Função ${nome} não encontrada no gestao/index.html`);
+  const ini = m.index + m[1].length;
+  let i = HTML.indexOf(m[2], ini) + m[2].length, prof = 0, abriu = false;
+  const pilha = []; // modos de texto: ' " ` e ${ dentro de template
+  for (; i < HTML.length; i++) {
+    const c = HTML[i], topo = pilha[pilha.length - 1];
+    if (topo === "'" || topo === '"') { if (c === '\\') i++; else if (c === topo) pilha.pop(); continue; }
+    if (topo === '`') { if (c === '\\') i++; else if (c === '`') pilha.pop(); else if (c === '$' && HTML[i + 1] === '{') { pilha.push('${'); i++; } continue; }
+    if (c === '/' && HTML[i + 1] === '/') { i = HTML.indexOf('\n', i); continue; }
+    if (c === "'" || c === '"' || c === '`') { pilha.push(c); continue; }
+    if (c === '{') { if (topo === '${') pilha.push('{'); else { prof++; abriu = true; } continue; }
+    if (c === '}') {
+      if (topo === '${') { pilha.pop(); continue; }
+      if (topo === '{') { pilha.pop(); continue; }
+      prof--; if (abriu && prof === 0) return HTML.slice(ini, i + 1);
+      continue;
+    }
+    if (c === ';' && !abriu && prof === 0) return HTML.slice(ini, i + 1); // const x=... ;
+    if (c === '\n' && !abriu && prof === 0 && m[2].startsWith('const')) return HTML.slice(ini, i);
+  }
+  throw new Error(`Não consegui ler o fim de ${nome}`);
+}
+
+/**
+ * Monta um ambiente com as funções pedidas. `globais` entra como variáveis soltas (state, notasCompra…).
+ * Devolve o contexto: ctx.osTotal(...), ctx.state = ...
+ */
+export function carregar(nomes, globais = {}) {
+  const ctx = vm.createContext({ console, Math, Number, String, Date, JSON, Object, Array, Set, Map, Intl, isFinite, parseFloat, parseInt });
+  const codigo = nomes.map(trecho).join('\n')
+    .replace(/^const /gm, 'var '); // const vira var para ficar visível no contexto
+  vm.runInContext('var state={clientes:[],veiculos:[],ordens:[],caixa:[],mecanicos:[]};\n' + codigo, ctx, { filename: 'gestao/index.html' });
+  Object.assign(ctx, globais);
+  return ctx;
+}
+
+export const existe = (nome) => { try { trecho(nome); return true; } catch { return false; } };

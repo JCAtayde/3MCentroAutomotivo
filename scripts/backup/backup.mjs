@@ -123,6 +123,14 @@ try {
   registrar(`OK banco ${path.basename(b.arq)} (${mb} MB: ${b.resumo}) · fotos ${f.total} (${f.novas} novas${f.erros.length ? ', ' + f.erros.length + ' com erro' : ''})${apagados ? ' · ' + apagados + ' cópia(s) antiga(s) removida(s)' : ''}`);
   fs.writeFileSync(path.join(DESTINO, 'ULTIMO-BACKUP.txt'), `Último backup: ${quando} (${motivo})\nBanco: ${path.basename(b.arq)} · ${b.resumo}\nFotos: ${f.total}\n`, 'utf8');
   if (f.erros.length) { registrar('ATENÇÃO fotos que não baixaram: ' + f.erros.slice(0, 10).join(', ')); process.exitCode = 1; }
+  // Conferência dos números na cópia que acabou de chegar (só lê a cópia; um aviso não cancela a publicação).
+  try {
+    const { conferir } = await import('../testes/conferir-dados.mjs');
+    const avisos = conferir(b.sql);
+    const texto = avisos.length ? avisos.map((x, i) => `${i + 1}. ${x}`).join('\n') : 'Tudo certo: nenhum número fora do lugar.';
+    fs.writeFileSync(path.join(DESTINO, 'CONFERENCIA.txt'), `Conferência dos números · ${quando} · ${path.basename(b.arq)}\n\n${texto}\n`, 'utf8');
+    registrar(`Conferência: ${avisos.length ? avisos.length + ' aviso(s), veja CONFERENCIA.txt' : 'tudo certo'}`);
+  } catch (e) { registrar('Conferência não rodou: ' + e.message); }
 } catch (e) {
   registrar('ERRO ' + e.message);
   process.exitCode = 1;
