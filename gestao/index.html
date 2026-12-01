@@ -45,6 +45,37 @@
   .brand h1{font-family:var(--disp); font-weight:700; font-size:18px; margin:0; letter-spacing:.3px; line-height:1}
   .brand small{color:var(--muted); font-size:11.5px; letter-spacing:.4px; text-transform:uppercase}
   .top .spacer{flex:1}
+  /* Botão da conta: inicial do nome + bolinha da sincronização; abre o menu (trocar senha, instalar, sair) */
+  .user-wrap{position:relative; flex:none}
+  .user-btn{position:relative; width:38px; height:38px; border-radius:50%; border:1px solid var(--line2); background:var(--panel2); color:var(--txt);
+    font-family:var(--disp); font-weight:700; font-size:16px; cursor:pointer; display:grid; place-items:center; padding:0}
+  .user-btn:hover,.user-btn[aria-expanded="true"]{border-color:var(--gold)}
+  .user-btn:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+  .sync-dot{position:absolute; right:-1px; bottom:-1px; width:11px; height:11px; border-radius:50%; background:var(--muted2); border:2px solid var(--bg)}
+  .user-menu{position:absolute; right:0; top:calc(100% + 8px); min-width:240px; background:var(--panel); border:1px solid var(--line2); border-radius:var(--radius-s);
+    box-shadow:0 12px 32px rgba(0,0,0,.45); padding:6px; z-index:60}
+  .user-menu .um-head{padding:10px 10px 12px; border-bottom:1px solid var(--line); margin-bottom:4px}
+  .user-menu .um-nome{font-weight:700; font-size:14px}
+  .user-menu .um-sub{color:var(--muted); font-size:12.5px; margin-top:2px}
+  .user-menu .um-sync{display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; margin-top:8px}
+  .user-menu .um-sync i{width:8px; height:8px; border-radius:50%; background:var(--muted2); display:inline-block}
+  .user-menu button{display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:0; color:var(--txt);
+    padding:11px 10px; border-radius:8px; font-size:14px; cursor:pointer}
+  .user-menu button:hover,.user-menu button:focus-visible{background:var(--panel2); outline:none}
+  .user-menu button.um-sair{color:var(--red)}
+  .user-menu .inst-item{display:none}
+  @media(max-width:560px){
+    header.top{gap:10px; padding:10px 14px calc(10px + env(safe-area-inset-top,0))}
+    .brand{gap:10px; flex:1; min-width:0}
+    .brand > div:last-child{min-width:0}
+    .brand h1{font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    .brand small{display:none}
+    .logo{width:36px; height:36px; font-size:18px}
+    .top .spacer{display:none}
+    .top .inst-btn{display:none}
+    .user-menu .inst-item{display:flex}
+  }
+  @media(display-mode:standalone){ .user-menu .inst-item{display:none !important} }
   .inst-btn{flex:none; display:inline-flex; align-items:center; gap:5px; background:rgba(232,178,58,.12); border:1px solid var(--gold); color:var(--gold);
     border-radius:999px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap}
   .inst-btn:hover{background:rgba(232,178,58,.22)}
@@ -400,8 +431,6 @@
   .badge.st-ativo{background:var(--green-bg); color:#5fd6a2; border-color:#1f5c3f}
   .badge.st-pendente{background:var(--amber-bg); color:#ffca6a; border-color:#4a3a17}
   .badge.st-bloqueado{background:var(--red-bg); color:#ff7b80; border-color:#4a2b2d}
-  #authUser{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--muted)}
-  #authUser b{color:var(--txt)}
   .switch{width:44px; height:25px; border-radius:20px; background:#4a2b2d; position:relative; cursor:pointer; border:0; flex:none; transition:.15s}
   .switch.on{background:#1f5c3f}
   .switch::after{content:''; position:absolute; top:3px; left:3px; width:19px; height:19px; border-radius:50%; background:#fff; transition:.15s}
@@ -480,10 +509,13 @@
   <div class="brand"><div class="logo">3M</div><div><h1>Gestão da Oficina</h1><small>Centro Automotivo</small></div></div>
   <div class="spacer"></div>
   <button class="inst-btn" onclick="instalarApp()" title="Instalar o app neste aparelho">📲 Instalar<span> app</span></button>
-  <span id="syncDot" title="Sincronizado" style="width:10px;height:10px;border-radius:50%;background:#6D7480;flex:none;margin-right:4px"></span>
-  <span id="authUser"></span>
   <button id="leadPill" onclick="goTab('painel')" style="display:none"></button>
   <nav id="topnav"></nav>
+  <div class="user-wrap" id="userWrap" hidden>
+    <button id="userBtn" class="user-btn" type="button" onclick="alternarMenuUsuario(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu" title="Sua conta">
+      <span id="userIni">?</span><span id="syncDot" class="sync-dot" title="Sincronizado"></span></button>
+    <div id="userMenu" class="user-menu" role="menu" hidden></div>
+  </div>
 </header>
 
 <main>
@@ -878,7 +910,9 @@ async function sincronizar(){
 }
 function setSync(estado){ const el=document.getElementById('syncDot'); if(!el) return;
   const map={sync:['#F2A93B','Sincronizando…'], ok:['#3DB07A','Sincronizado'], erro:['#E5484D','Offline — salvo no aparelho']};
-  const [cor,txt]=map[estado]||map.ok; el.style.background=cor; el.title=txt; }
+  const [cor,txt]=map[estado]||map.ok; el.style.background=cor; el.title=txt;
+  const b=document.getElementById('userBtn'); if(b) b.title='Sua conta · '+txt;
+  const c=document.getElementById('userSyncCor'), t=document.getElementById('userSyncTxt'); if(c) c.style.background=cor; if(t) t.textContent=txt; }
 
 /* ==================================================================
    UTIL
@@ -5668,10 +5702,29 @@ async function fazerLogout(){
   try{ closeModal(); }catch(e){}
   sessionStorage.removeItem(AUTH_KEY); usuarioAtual=null; pendJaMostrada=false; if(inatividadeTimer) clearTimeout(inatividadeTimer); document.body.classList.remove('sem-valores'); atualizarHeaderUser(); mostrarLogin(); }
 function atualizarHeaderUser(){
-  const el=document.getElementById('authUser'); if(!el) return;
-  if(usuarioAtual){ el.innerHTML=`<b>${esc(usuarioAtual.nome.split(' ')[0])}</b>${usuarioAtual.papel==='admin'?' · admin':''} <a onclick="trocarMinhaSenha()" style="color:var(--muted);cursor:pointer">Senha</a> <a onclick="fazerLogout()" style="color:var(--gold);cursor:pointer;font-weight:600">Sair</a>`; }
-  else el.innerHTML='';
+  const wrap=document.getElementById('userWrap'); if(!wrap) return;
+  fecharMenuUsuario();
+  if(!usuarioAtual){ wrap.hidden=true; return; }
+  wrap.hidden=false;
+  const partes=String(usuarioAtual.nome||'?').trim().split(/\s+/);
+  document.getElementById('userIni').textContent=(partes[0][0]||'?').toUpperCase();
+  const pid=usuarioAtual.papel==='admin'?'admin':(usuarioAtual.perfil||perfilPadraoLegado(usuarioAtual)); const pf=getPerfil(pid);
+  const sync=document.getElementById('syncDot');
+  document.getElementById('userMenu').innerHTML=`<div class="um-head"><div class="um-nome">${esc(usuarioAtual.nome||'')}</div>
+      <div class="um-sub">${esc(pf?pf.nome:(usuarioAtual.papel==='admin'?'Administrador':'Acesso'))}${usuarioAtual.login?' · '+esc(usuarioAtual.login):''}</div>
+      <div class="um-sync"><i id="userSyncCor" style="background:${sync?sync.style.background||'':''}"></i><span id="userSyncTxt">${esc(sync?sync.title:'')}</span></div></div>
+    <button type="button" role="menuitem" onclick="fecharMenuUsuario(); trocarMinhaSenha()">🔑 Trocar minha senha</button>
+    <button type="button" role="menuitem" class="inst-item" onclick="fecharMenuUsuario(); instalarApp()">📲 Instalar o app neste aparelho</button>
+    <button type="button" role="menuitem" class="um-sair" onclick="fecharMenuUsuario(); fazerLogout()">Sair</button>`;
+  if(appInstalado()) esconderInstalar();
 }
+function alternarMenuUsuario(ev){ if(ev) ev.stopPropagation(); const m=document.getElementById('userMenu'); if(!m) return; if(m.hidden) abrirMenuUsuario(); else fecharMenuUsuario(); }
+function abrirMenuUsuario(){ const m=document.getElementById('userMenu'), b=document.getElementById('userBtn'); if(!m) return;
+  m.hidden=false; b.setAttribute('aria-expanded','true'); const p=m.querySelector('button'); if(p) p.focus(); }
+function fecharMenuUsuario(){ const m=document.getElementById('userMenu'), b=document.getElementById('userBtn'); if(!m||m.hidden) return;
+  m.hidden=true; if(b) b.setAttribute('aria-expanded','false'); }
+document.addEventListener('click',e=>{ const w=document.getElementById('userWrap'); if(w&&!w.contains(e.target)) fecharMenuUsuario(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const m=document.getElementById('userMenu'); if(m&&!m.hidden){ fecharMenuUsuario(); const b=document.getElementById('userBtn'); if(b) b.focus(); } } });
 
 /* ---- Painel de usuários (só admin, dentro de Ajustes) ---- */
 function ehAdmin(){ return usuarioAtual && usuarioAtual.papel==='admin'; }
@@ -5775,7 +5828,7 @@ var promptInstalar=null;
 function appInstalado(){ return !!((window.matchMedia&&matchMedia('(display-mode: standalone)').matches) || navigator.standalone); }
 function ehIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints>1); }
 function navegadorInterno(){ return /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent); }
-function esconderInstalar(){ document.querySelectorAll('.inst-btn').forEach(b=>b.style.display='none'); }
+function esconderInstalar(){ document.querySelectorAll('.inst-btn,.inst-item').forEach(b=>b.style.display='none'); }
 if(appInstalado()) esconderInstalar();
 window.addEventListener('beforeinstallprompt', ev=>{ ev.preventDefault(); promptInstalar=ev; });
 window.addEventListener('appinstalled', ()=>{ promptInstalar=null; esconderInstalar(); fecharInstalar(); toast('App instalado! Procure o ícone 3M na tela inicial'); });
