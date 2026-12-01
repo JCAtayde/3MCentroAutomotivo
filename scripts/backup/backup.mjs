@@ -12,7 +12,7 @@
 // Guarda todas as cópias do banco dos últimos 60 dias e, das mais antigas, a primeira de cada mês.
 // Sai com código 1 se algo falhar (o aviso de pré-publicação usa isso para não publicar sem backup).
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,18 +42,35 @@ function registrar(linha) {
   console.log(linha);
 }
 
-function wrangler(args) {
-  const r = spawnSync('npx', ['--yes', 'wrangler', ...args], { cwd: PROJETO, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(`wrangler ${args.slice(0, 3).join(' ')} falhou: ${String(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' ')}`);
-  return r.stdout;
+// Cada chamada tem tempo máximo: se a internet travar, encerra o wrangler (e os processos filhos dele)
+// em vez de ficar pendurado. Atenção: enquanto a Cloudflare gera a cópia do banco ("d1 export"), o banco
+// não atende o sistema — com 3 MB isso dura segundos; o tempo máximo evita ficar preso por mais.
+function wrangler(args, limiteSeg = 120) {
+  return new Promise((resolve, reject) => {
+    const filho = spawn(`npx --yes wrangler ${args.join(' ')}`, { cwd: PROJETO, shell: true });
+    let saida = '', erro = '', estourou = false;
+    filho.stdout.on('data', (d) => { saida += d; });
+    filho.stderr.on('data', (d) => { erro += d; });
+    const relogio = setTimeout(() => {
+      estourou = true;
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(filho.pid), '/T', '/F']); else filho.kill('SIGKILL');
+    }, limiteSeg * 1000);
+    filho.on('close', (codigo) => {
+      clearTimeout(relogio);
+      if (estourou) return reject(new Error(`wrangler ${args.slice(0, 3).join(' ')} passou de ${limiteSeg} s e foi encerrado (internet lenta?)`));
+      if (codigo !== 0) return reject(new Error(`wrangler ${args.slice(0, 3).join(' ')} falhou: ${String(erro || saida).trim().split('\n').slice(-3).join(' ')}`));
+      resolve(saida);
+    });
+  });
 }
 
 /** 1. Banco: exporta, confere que está completo e guarda. */
-function copiarBanco() {
+async function copiarBanco() {
   fs.mkdirSync(pastaBanco, { recursive: true });
   const arq = path.join(pastaBanco, `${carimbo}.sql`);
   const tmp = arq + '.parcial';
-  wrangler(['d1', 'export', BANCO, '--remote', `--output="${tmp}"`]);
+  try { fs.rmSync(tmp, { force: true }); } catch (e) { /* nada */ }
+  await wrangler(['d1', 'export', BANCO, '--remote', `--output="${tmp}"`], 300);
   const sql = fs.readFileSync(tmp, 'utf8');
   const faltando = TABELAS_ESSENCIAIS.filter((t) => !new RegExp(`CREATE TABLE[^(]*\\b${t}\\b`, 'i').test(sql));
   if (faltando.length) { fs.renameSync(tmp, arq + '.INCOMPLETO'); throw new Error('cópia do banco incompleta, faltam as tabelas: ' + faltando.join(', ')); }
@@ -64,7 +81,7 @@ function copiarBanco() {
 }
 
 /** 2. Fotos e vídeos das OS: as chaves estão dentro do banco ("os/xxxx.ext"); baixa só as novas. */
-function copiarFotos(sql) {
+async function copiarFotos(sql) {
   const chaves = [...new Set(sql.match(/\bos\/[a-z0-9]+\.[a-z0-9]{2,5}\b/gi) || [])];
   let novas = 0;
   const erros = [];
@@ -72,7 +89,7 @@ function copiarFotos(sql) {
     const arq = path.join(pastaFotos, ...chave.split('/'));
     if (fs.existsSync(arq) && fs.statSync(arq).size > 0) continue;
     fs.mkdirSync(path.dirname(arq), { recursive: true });
-    try { wrangler(['r2', 'object', 'get', `${BUCKET}/${chave}`, '--remote', `--file="${arq}"`]); novas++; }
+    try { await wrangler(['r2', 'object', 'get', `${BUCKET}/${chave}`, '--remote', `--file="${arq}"`]); novas++; }
     catch (e) {
       try { fs.rmSync(arq, { force: true }); } catch (e2) { /* nada */ }
       // Foto apagada da OS mas ainda citada no histórico não é falha do backup.
@@ -99,8 +116,8 @@ function limparAntigos() {
 }
 
 try {
-  const b = copiarBanco();
-  const f = copiarFotos(b.sql);
+  const b = await copiarBanco();
+  const f = await copiarFotos(b.sql);
   const apagados = limparAntigos();
   const mb = (b.tamanho / 1048576).toFixed(1);
   registrar(`OK banco ${path.basename(b.arq)} (${mb} MB: ${b.resumo}) · fotos ${f.total} (${f.novas} novas${f.erros.length ? ', ' + f.erros.length + ' com erro' : ''})${apagados ? ' · ' + apagados + ' cópia(s) antiga(s) removida(s)' : ''}`);
