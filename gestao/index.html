@@ -232,6 +232,26 @@
   .painel-search{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:12px 13px;margin-bottom:13px;cursor:text}
   .painel-search svg{width:17px;height:17px;stroke:var(--muted);flex:none}
   .painel-search span{color:var(--muted);font-size:13.5px}
+  /* Painel do dia: números de hoje, cada cartão abre a lista certa */
+  .dia-head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:2px 2px 10px}
+  .dia-head b{font-family:var(--disp); font-size:17px; letter-spacing:.2px}
+  .dia-head span{color:var(--muted); font-size:12.5px}
+  .dia-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px}
+  @media(min-width:760px){ .dia-grid{grid-template-columns:repeat(4,1fr)} .dia-grid.fin{grid-template-columns:1fr 1fr} }
+  .dia-card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:13px 14px; cursor:pointer; text-align:left; color:var(--txt); font:inherit; display:flex; flex-direction:column; gap:4px; min-width:0}
+  .dia-card:hover{border-color:var(--line2)} .dia-card:active{transform:scale(.99)}
+  .dia-card:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+  .dia-card .dl{color:var(--muted); font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:6px}
+  .dia-card .dn{font-family:var(--disp); font-weight:700; font-size:28px; line-height:1.05}
+  .dia-card .ds{color:var(--muted); font-size:12px; line-height:1.35}
+  .dia-card .ds b{color:var(--txt); font-weight:600}
+  .dia-card.atencao{border-color:var(--amber)} .dia-card.atencao .dn{color:var(--amber)}
+  .dia-card.alerta{border-color:var(--red)} .dia-card.alerta .dn{color:var(--red)}
+  .dia-card.pronto .dn{color:var(--green)}
+  .dia-card .dbar{display:block; height:6px; border-radius:6px; background:var(--line); overflow:hidden; margin-top:6px}
+  .dia-card .dbar i{display:block; height:100%; border-radius:6px; background:var(--gold)}
+  .dia-card .ds .neg{color:var(--red); font-weight:700}
+  .dia-fila{display:flex; flex-direction:column; gap:8px; margin-bottom:14px}
   .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
   .quick{background:var(--bg2);border:1px solid var(--line2);border-radius:15px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
   .quick:active{transform:scale(.99)}
@@ -521,7 +541,7 @@
 <main>
   <!-- PAINEL -->
   <section class="screen active" data-screen="painel">
-    <div class="view-head"><div><h2>Painel</h2><p>Resumo da oficina e acesso rápido</p></div></div>
+    <div class="view-head"><div><h2>Painel</h2><p>O dia da oficina e acesso rápido</p></div></div>
     <div id="painelTopo"></div>
     <div id="leadsBox"></div>
     <div class="stats" id="stats"></div><div id="retornos"></div>
@@ -1245,7 +1265,7 @@ function renderPainelTopo(){
   const podeFin=ehAdmin()||pode('valores');
   const recent=feitos.map(o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
     return `<div class="card srv" onclick='go("os","${o.id}")'><div class="row"><div><div class="t">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?` · ${esc(v.placa)}`:''}</div><div class="s">${esc((c&&c.nome)||'—')} · ${o.data?fmtBR(parseISO(o.data)):'—'}</div></div>${podeFin?`<span class="valor-tag" style="color:var(--green)">${moneyFmt(osTotal(o))}</span>`:''}</div></div>`; }).join('');
-  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaLib+`
+  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaLib+painelDoDiaHtml()+`
     <div class="painel-search" onclick='goTab("servicos")'>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <span>Buscar cliente, placa ou serviço…</span></div>
@@ -1256,6 +1276,62 @@ function renderPainelTopo(){
       ${podeFin?`<div class="quick" onclick='goTab("financeiro")'><div class="ic">💰</div><div class="qt">Financeiro</div><div class="qs">Caixa do mês</div></div>`:`<div class="quick" onclick='goTab("clientes")'><div class="ic">👤</div><div class="qt">Clientes</div><div class="qs">Buscar e cadastrar</div></div>`}
     </div>
     ${feitos.length?`<div class="section-label" style="display:flex;justify-content:space-between;align-items:center"><span>Feitos recentemente</span><span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted);font-size:11px;cursor:pointer" onclick='goTab("servicos")'>ver todos ›</span></div>${recent}`:''}`;
+}
+/* ---- Painel do dia: os números de hoje (a tela abaixo só desenha o que esta conta devolve) ---- */
+function resumoDoDia(hojeISO){
+  const ords=soDoMec(state.ordens||[]); const st=o=>osStatus(o);
+  const porData=(a,b)=>String(a.data||'').localeCompare(String(b.data||''));
+  const aguardando=ords.filter(o=>st(o)==='aguardando').sort(porData), andamento=ords.filter(o=>st(o)==='andamento'), liberados=ords.filter(o=>st(o)==='liberado');
+  const amanha=addDiasISO(hojeISO,1);
+  const agenda=ords.filter(o=>st(o)==='agendamento');
+  const agendaHoje=agenda.filter(o=>o.agenda_data===hojeISO).sort((a,b)=>String(a.agenda_hora||'99').localeCompare(String(b.agenda_hora||'99')));
+  const agendaAmanha=agenda.filter(o=>o.agenda_data===amanha);
+  const agendaAtrasada=agenda.filter(o=>o.agenda_data&&o.agenda_data<hojeISO);
+  const dias=o=>o.data?Math.max(0,diasEntre(o.data,hojeISO)):0;
+  const parados=aguardando.filter(o=>dias(o)>=2);
+  const lim=addDiasISO(hojeISO,7);
+  const contas=aPagarList(hojeISO).filter(m=>m.vencimento&&m.vencimento<=lim);
+  const vencidas=contas.filter(m=>m.vencimento<hojeISO);
+  const comp=hojeISO.slice(0,7); const exec=osExecMes(comp);
+  let meta=0; try{ const c=calcMeta(metaPrefill(comp)); meta=r2((c.metaMO||0)+(c.metaPEC||0)); }catch(e){}
+  return {
+    naOficina:aguardando.length+andamento.length, aguardando:aguardando.length, andamento:andamento.length,
+    liberados:liberados.length, aReceberLiberados:r2(liberados.reduce((s,o)=>s+restanteOS(o),0)),
+    agendaHoje, agendaAmanha:agendaAmanha.length, agendaAtrasada:agendaAtrasada.length,
+    parados:parados.length, maisAntigoDias:parados.length?dias(parados[0]):0,
+    contas7:contas.length, totalContas7:r2(contas.reduce((s,m)=>s+(Number(m.valor)||0),0)), vencidas:vencidas.length, totalVencidas:r2(vencidas.reduce((s,m)=>s+(Number(m.valor)||0),0)),
+    faturadoMes:r2(exec.reduce((s,o)=>s+osMdoTotal(o)+pecasTotal(o),0)), metaMes:meta, osMes:exec.length,
+  };
+}
+function abrirOrdensFiltro(s){ osFiltroStatus=s; goTab('ordens'); }
+function painelDoDiaHtml(){
+  const h=toISO(hoje()); const r=resumoDoDia(h);
+  const dSem=hoje().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+  const card=(cls,ic,rot,n,sub,acao,aria)=>`<button type="button" class="dia-card ${cls}" onclick="${acao}" aria-label="${esc(aria||rot)}"><span class="dl">${ic} ${rot}</span><span class="dn">${n}</span><span class="ds">${sub}</span></button>`;
+  const plural=(n,um,varios)=>n+' '+(n===1?um:varios);
+  const head=`<div class="dia-head"><b>Hoje na oficina</b><span>${esc(dSem)}</span></div>`;
+  if(ehMecRestrito()){ // mecânico: a fila dele
+    const minhas=soDoMec(state.ordens||[]).filter(o=>['aguardando','andamento'].includes(osStatus(o))).sort((a,b)=>String(a.data||'').localeCompare(String(b.data||'')));
+    const linhas=minhas.slice(0,8).map(o=>{ const v=getVeiculo(o.veiculo_id); return `<div class="row click" onclick='go("os","${o.id}")'><div class="main"><div class="t">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${faseLabel(osStatus(o))}${o.data?' · entrou '+fmtBR(parseISO(o.data)):''}</div></div>${chev()}</div>`; }).join('');
+    return head+`<div class="dia-grid">${card(r.andamento?'':'', '🔧','Em andamento',r.andamento,'na sua fila',"abrirOrdensFiltro('andamento')")}${card(r.aguardando?'atencao':'','📋','Aguardando',r.aguardando,'esperando orçamento',"abrirOrdensFiltro('aguardando')")}</div>`
+      +(linhas?`<div class="dia-fila"><div class="rows">${linhas}</div></div>`:'');
+  }
+  const verValores=ehAdmin()||pode('valores');
+  const agHoje=r.agendaHoje.slice(0,2).map(o=>{ const v=getVeiculo(o.veiculo_id); return (o.agenda_hora?'<b>'+esc(o.agenda_hora)+'</b> ':'')+esc(v?nomeVeiculo(v):'Veículo'); }).join(' · ');
+  const ops=`<div class="dia-grid">
+    ${card('', '🔧','Na oficina',r.naOficina, r.naOficina?`<b>${r.aguardando}</b> aguardando orçamento · <b>${r.andamento}</b> em andamento`:'nenhum carro agora', "abrirOrdensFiltro('andamento')")}
+    ${card(r.liberados?'pronto':'', '🚗','Prontos p/ entrega',r.liberados, r.liberados?(verValores&&r.aReceberLiberados>0?'a receber <b>'+moneyFmt(r.aReceberLiberados)+'</b>':'avise o cliente'):'nenhum esperando', "abrirOrdensFiltro('liberado')")}
+    ${card(r.agendaAtrasada?'atencao':'', '📅','Agenda de hoje',r.agendaHoje.length, (agHoje||(r.agendaHoje.length?'':'nada marcado'))+(r.agendaAmanha?`${agHoje||!r.agendaHoje.length?' · ':''}amanhã: <b>${r.agendaAmanha}</b>`:'')+(r.agendaAtrasada?` · <span class="neg">${plural(r.agendaAtrasada,'atrasado','atrasados')}</span>`:''), "abrirOrdensFiltro('agendamento')")}
+    ${card(r.parados?'atencao':'', '⏳','Orçamentos parados',r.parados, r.parados?`há 2 dias ou mais · o mais antigo: <b>${plural(r.maisAntigoDias,'dia','dias')}</b>`:'nenhum parado', "abrirOrdensFiltro('aguardando')")}
+  </div>`;
+  if(!verValores) return head+ops;
+  const pct=r.metaMes>0?Math.round(r.faturadoMes/r.metaMes*100):0;
+  const podeContas=ehGestor()||pode('valores');
+  const fin=`<div class="dia-grid fin">
+    ${card('', '💰','Faturado no mês',moneyFmt(r.faturadoMes), (r.metaMes>0?`meta <b>${moneyFmt(r.metaMes)}</b> · <b>${pct}%</b><span class="dbar"><i style="width:${Math.min(100,pct)}%;${pct>=100?'background:var(--green)':''}"></i></span>`:plural(r.osMes,'OS executada','OS executadas')), "goTab('relatorios')")}
+    ${podeContas?card(r.vencidas?'alerta':(r.contas7?'atencao':''), '🧾','Contas até 7 dias',moneyFmt(r.totalContas7), r.contas7?plural(r.contas7,'conta','contas')+(r.vencidas?` · <span class="neg">${plural(r.vencidas,'vencida','vencidas')} (${moneyFmt(r.totalVencidas)})</span>`:''):'nada a pagar nos próximos 7 dias', "goTab('contas_pagar')"):''}
+  </div>`;
+  return head+ops+fin;
 }
 function novaOSrapida(){ if(typeof novaOSchooser==='function') return novaOSchooser(); if(typeof novaOS==='function') return novaOS(); goTab('clientes'); }
 function renderPainel(){
