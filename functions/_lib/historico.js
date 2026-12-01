@@ -105,6 +105,7 @@ export function mesclar(anteriores, novas) {
 export function resumo(mudancas) {
   return (mudancas || []).map(m => {
     if (m.campo === 'motivo') return m.para || '';
+    if (m.campo === 'orcamento') return 'Orçamento: ' + (m.para || '');
     if ('mantido' in m) return nomeCampo(m.campo) + ': ficou ' + (curto(m.mantido, 80) || 'vazio') + '; a versão gravada depois (' + (curto(m.descartado, 80) || 'vazio') + ') não entrou';
     if (m.lista) {
       const p = [];

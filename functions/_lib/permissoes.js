@@ -100,6 +100,7 @@ export function filtrarEstado(dados, perm, usuarioId) {
     pecas: (dados.pecas || []).map(p => so(p, COLUNAS_MECANICO.pecas)),
     caixa: [], fornecedores: [],
     logs: (dados.logs || []).filter(l => l.quem === usuarioId),
+    orcamentos: (dados.orcamentos || []).filter(x => ordens.some(o => o.id === x.ordem_id)),
     config,
   };
 }

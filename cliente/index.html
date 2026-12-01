@@ -194,7 +194,7 @@ function pintarPainel(d){
       '<span class="badge">'+esc(o.status)+'</span></div>'+
       stepsHTML(o.statusKey)+
       (o.diagnostico?('<div class="kv" style="margin:8px 0"><span style="color:var(--muted)">Diagnóstico:</span> '+esc(o.diagnostico)+'</div>'):'')+
-      (itens?('<div style="margin-top:8px">'+itens+(o.maodeobra?('<div class="lin"><span>Mão de obra</span><span>'+money(o.maodeobra)+'</span></div>'):'')+'<div class="tot"><span>Total</span><span>'+money(o.total)+'</span></div></div>'):'')+
+      (itens?('<div style="margin-top:8px">'+itens+(o.maodeobra?('<div class="lin"><span>Mão de obra</span><span>'+money(o.maodeobra)+'</span></div>'):'')+(o.desconto>0?('<div class="lin"><span>Desconto</span><span>− '+money(o.desconto)+'</span></div>'):'')+'<div class="tot"><span>Total</span><span>'+money(o.total)+'</span></div></div>'):'')+
       (o.link?('<a class="link-fotos" href="'+esc(o.link)+'" target="_blank">📷 Ver fotos e vídeos</a>'):'')+
     '</div>';
   }).join('') : '<div class="sub">Ainda não há serviços registrados para o seu veículo.</div>';

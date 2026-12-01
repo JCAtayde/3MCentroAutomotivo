@@ -8,6 +8,8 @@
  */
 import { SQL_TABELA_LIXEIRA, linhasLixeira, ordemRestauracao, NOME_TABELA, rotulo } from '../../_lib/lixeira.js';
 import { mesclarLinha, precisaMesclar } from '../../_lib/mesclar.js';
+import { SQL_TABELA as SQL_ORCAMENTO, DIAS_VALIDADE, novoToken, faltasAprovacao } from '../../_lib/orcamento-link.js';
+import { totaisOS, impressaoOrcamento } from '../../_lib/contas-os.js';
 import { SQL_TABELA_HISTORICO, JANELA_MS, diffLinha, mesclar, resumo } from '../../_lib/historico.js';
 import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
 
@@ -38,6 +40,7 @@ export async function onRequest(context) {
   await DB.prepare('CREATE TABLE IF NOT EXISTS logs (id TEXT PRIMARY KEY, quando INTEGER, quem TEXT, quem_nome TEXT, acao TEXT, alvo TEXT, detalhe TEXT)').run();
   await DB.prepare(SQL_TABELA_LIXEIRA).run();
   await DB.batch(SQL_TABELA_HISTORICO.map(q => DB.prepare(q)));
+  await DB.prepare(SQL_ORCAMENTO).run();
   // Coluna de "não compareceu" (adicionada de forma segura; ignora se já existir)
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN faltou TEXT').run(); } catch (e) { /* coluna já existe */ }
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN motivo_rejeicao TEXT').run(); } catch (e) { /* coluna já existe */ }
@@ -59,7 +62,7 @@ export async function onRequest(context) {
 
   try {
     if (request.method === 'GET' && acao === 'state') {
-      const [cli, vei, ord, reg, cfg, usu, mec, cxa, pec, forn, lgs] = await Promise.all([
+      const [cli, vei, ord, reg, cfg, usu, mec, cxa, pec, forn, lgs, orc] = await Promise.all([
         DB.prepare('SELECT * FROM clientes').all(),
         DB.prepare('SELECT * FROM veiculos').all(),
         DB.prepare('SELECT * FROM ordens').all(),
@@ -71,6 +74,7 @@ export async function onRequest(context) {
         DB.prepare('SELECT * FROM pecas').all(),
         DB.prepare('SELECT * FROM fornecedores').all(),
         DB.prepare('SELECT * FROM logs ORDER BY quando DESC LIMIT 1500').all(),
+        DB.prepare('SELECT ordem_id, criado, criado_por_nome, expira, total, decisao, nome, motivo, quando, visto FROM orcamento_links WHERE criado > ? ORDER BY criado DESC LIMIT 500').bind(Date.now() - 60 * 864e5).all(),
       ]);
       const config = {};
       (cfg.results || []).forEach(r => { config[r.chave] = r.valor; });
@@ -85,6 +89,7 @@ export async function onRequest(context) {
         pecas:    (pec.results || []),
         fornecedores: (forn.results || []),
         logs: (lgs.results || []),
+        orcamentos: (orc.results || []),
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
         app_versao: '2026-12-01.2',
         config,
@@ -100,6 +105,31 @@ export async function onRequest(context) {
           .bind(String(e.id), Date.now(), usuario ? usuario.id : '', usuario ? usuario.nome : '', String(e.acao || '').slice(0, 200), String(e.alvo || '').slice(0, 300), String(e.detalhe || '').slice(0, 2000)).run();
       }
       return jsonResp({ ok: true });
+    }
+
+    // Orçamento por link: gerar o link (quem edita e vê valores) e marcar resposta como vista.
+    if (request.method === 'POST' && (acao === 'orcamento_link' || acao === 'orcamento_visto')) {
+      const body = await request.json().catch(() => ({}));
+      const podeLink = perm.admin || (!perm.semDados && perm.flags.editar && (perm.flags.valores || perm.flags.receber));
+      if (!podeLink) return jsonResp({ error: 'Sem permissão para enviar orçamento.' }, 403);
+      const os = await DB.prepare('SELECT * FROM ordens WHERE id=?').bind(String(body.ordem_id || '')).first();
+      if (!os) return jsonResp({ error: 'OS não encontrada.' }, 404);
+      if (acao === 'orcamento_visto') {
+        await DB.prepare('UPDATE orcamento_links SET visto=? WHERE ordem_id=? AND decisao IS NOT NULL AND visto IS NULL').bind(Date.now(), os.id).run();
+        return jsonResp({ ok: true });
+      }
+      if ((os.status || 'aguardando') !== 'aguardando') return jsonResp({ error: 'Só dá para mandar o link com a OS em "Aguardando orçamento".' }, 400);
+      const v = await DB.prepare('SELECT * FROM veiculos WHERE id=?').bind(os.veiculo_id).first();
+      const c = v ? await DB.prepare('SELECT * FROM clientes WHERE id=?').bind(v.cliente_id).first() : null;
+      const faltas = faltasAprovacao(c, v);
+      if (faltas.length) return jsonResp({ error: 'Complete antes de mandar o orçamento: ' + faltas.join(', ') + '.' }, 400);
+      const t = totaisOS(os);
+      if (!(t.total > 0)) return jsonResp({ error: 'O orçamento está sem valor. Lance as peças e a mão de obra antes.' }, 400);
+      const token = novoToken(), agora = Date.now(), expira = agora + DIAS_VALIDADE * 864e5;
+      await DB.prepare('INSERT INTO orcamento_links (token,ordem_id,criado,criado_por,criado_por_nome,expira,impressao,total) VALUES (?,?,?,?,?,?,?,?)')
+        .bind(token, os.id, agora, usuario ? usuario.id : '', usuario ? usuario.nome : '', expira, await impressaoOrcamento(os), t.total).run();
+      await anotar(DB, usuario, [{ tabela: 'ordens', registro_id: os.id, rotulo: rotulo('ordens', os), operacao: 'alterou', mudancas: [{ campo: 'orcamento', de: '', para: 'link do orçamento enviado ao cliente (' + t.total.toFixed(2).replace('.', ',') + ')' }] }]);
+      return jsonResp({ ok: true, url: url.origin + '/orcamento/' + token, expira, total: t.total, telefone: c.telefone1 || '', nome: c.nome || '' });
     }
 
     // Lixeira: só o administrador vê e restaura.

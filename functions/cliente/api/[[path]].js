@@ -9,6 +9,7 @@
 //   POST sair                                       -> encerra sessão
 
 import { usuarioDaSessao, garantirTabelasAuth, bloqueado, registrarFalha, limparFalhas } from '../../_lib/auth-gestao.js';
+import { totaisOS } from '../../_lib/contas-os.js';
 
 const SITE = 'https://3mcentroautomotivo.com.br';
 const FASES = { agendamento:'Agendado', aguardando:'Aguardando orçamento', andamento:'Em andamento', liberado:'Carro liberado', executado:'Serviço concluído', rejeitado:'Não aprovado' };
@@ -131,19 +132,19 @@ export async function onRequest(context){
       let ordens = [];
       if(vids.length){
         const ph = vids.map(()=>'?').join(',');
-        const rows = (await env.DB.prepare('SELECT id, veiculo_id, data, status, itens, maodeobra, obs_mecanico, codigo, km, midias FROM ordens WHERE veiculo_id IN ('+ph+')').bind(...vids).all()).results || [];
+        const rows = (await env.DB.prepare('SELECT id, veiculo_id, data, status, itens, maodeobra, descontos, obs_mecanico, codigo, km, midias FROM ordens WHERE veiculo_id IN ('+ph+')').bind(...vids).all()).results || [];
         ordens = rows.map(r=>{
           let itens=[], mo=[], mids=[]; try{ itens=JSON.parse(r.itens||'[]'); }catch(e){}; try{ mo=JSON.parse(r.maodeobra||'[]'); }catch(e){}; try{ mids=JSON.parse(r.midias||'[]'); }catch(e){}
           const v = veics.find(x=>x.id===r.veiculo_id) || {};
-          const pecas = itens.reduce((s,i)=>s+(Number(i.valor)||0)*(Number(i.qtde)||1),0);
-          const mdo = mo.reduce((s,m)=>s+(Number(m.valor)||0),0);
+          // Mesma conta da OS no sistema (com desconto): functions/_lib/contas-os.js
+          const tt = totaisOS(r); const pecas = tt.pecas, mdo = tt.maodeobra;
           const st = r.status || 'aguardando';
           return {
             data: r.data, km: r.km||null,
             statusKey: st, status: FASES[st]||st,
             veiculo: [v.modelo, v.placa?('('+v.placa+')'):''].filter(Boolean).join(' '),
             itens: itens.map(i=>({ nome:i.nome, qtde:Number(i.qtde)||1, valor:Number(i.valor)||0 })),
-            maodeobra: mdo, pecas, total: pecas+mdo,
+            maodeobra: mdo, pecas, desconto: tt.desconto, total: tt.total,
             diagnostico: r.obs_mecanico||'',
             temMidia: (mids||[]).length>0,
             link: (mids||[]).length ? (SITE+'/os/'+(r.codigo||r.id)) : ''

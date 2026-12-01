@@ -206,7 +206,7 @@ async function sincronizar(){
     state.mecanicos=data.mecanicos||[];
     state.caixa=data.caixa||[];
     state.pecas=data.pecas||[];
-    state.fornecedores=data.fornecedores||[]; state.logs=data.logs||[];
+    state.fornecedores=data.fornecedores||[]; state.logs=data.logs||[]; state.orcamentos=data.orcamentos||[];
     if(data.app_versao && data.app_versao>APP_VERSAO) mostrarUpdate();
     state.config={...CONFIG_PADRAO,...(data.config||{})};
     carregarPerfis();
@@ -260,6 +260,43 @@ function clientesParaReativar(){ const lim=reativacaoMeses(); const out=[];
   state.clientes.forEach(c=>{ const u=ultimaExecutadaCliente(c.id); if(!u) return; if(c.reativado_em){ const ru=toISO(new Date(c.reativado_em)); if(ru>=u) return; } const m=mesesDesde(u); if(m!=null && m>=lim) out.push({c,ultima:u,meses:m}); });
   return out.sort((a,b)=>b.meses-a.meses); }
 function msgLiberado(o){ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const nome=((c&&c.nome)||'').split(' ')[0]; const veic=v?nomeVeiculo(v):'seu veículo'; const placa=(v&&v.placa)||''; const t=(state.config&&state.config.msg_liberado)||CONFIG_PADRAO.msg_liberado; return t.replace(/{nome}/g,nome).replace(/{veiculo}/g,veic).replace(/{placa}/g,placa); }
+/* ---- Orçamento por link: a oficina manda, o cliente aprova ou recusa pelo celular ---- */
+function podeMandarOrcamento(){ return ehAdmin()||(!ehMecRestrito()&&pode('editar')&&(pode('valores')||pode('receber'))); }
+function linksDaOS(oid){ return (state.orcamentos||[]).filter(x=>x.ordem_id===oid).sort((a,b)=>(b.criado||0)-(a.criado||0)); }
+function quandoBR(ts){ const d=new Date(ts||0); return fmtBR(d)+' às '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function orcamentoLinkHtml(o,st){
+  if(!podeMandarOrcamento()) return '';
+  const ls=linksDaOS(o.id); const ult=ls[0];
+  const resp=ls.find(x=>x.decisao);
+  let h='';
+  if(resp){ const ok=resp.decisao==='aprovado';
+    h=`<div class="note" style="margin-top:8px;border-color:${ok?'var(--green)':'var(--amber)'}"><b style="color:${ok?'var(--green)':'var(--amber)'}">${ok?'✅ Cliente aprovou o orçamento pelo link':'⚠️ Cliente não aprovou o orçamento'}</b>
+      <div class="s" style="margin-top:4px">${esc(resp.nome||'')} · ${quandoBR(resp.quando)} · ${moneyFmt(resp.total)}${!ok&&resp.motivo?'<br>Motivo: '+esc(resp.motivo):''}</div>
+      ${!resp.visto?`<button class="btn sm ghost" style="margin-top:6px" onclick='marcarRespostaVista("${o.id}")'>Ok, visto</button>`:''}</div>`; }
+  if(st==='aguardando'){
+    const pend=ult&&!ult.decisao&&ult.expira>Date.now();
+    h+=`<div class="form-actions" style="margin-top:8px;align-items:center"><button class="btn sm gold" onclick='enviarOrcamentoLink("${o.id}")'>📲 ${pend?'Mandar o link de novo':'Mandar orçamento para o cliente aprovar'}</button>
+      ${pend?`<span class="hint" style="margin:0">Link enviado ${quandoBR(ult.criado)}${ult.criado_por_nome?' por '+esc(ult.criado_por_nome.split(' ')[0]):''} · aguardando resposta</span>`:''}</div>`; }
+  return h; }
+async function enviarOrcamentoLink(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
+  if(syncAgendado){ clearTimeout(syncTimer); await enviarMudancas(); } // o servidor precisa da OS como está na tela
+  let d; try{ const r=await fetch(API+'/orcamento_link',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ordem_id:oid})}); d=await r.json(); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status)); }
+  catch(e){ avisar(e.message,{tipo:'erro',titulo:'Não deu para gerar o link'}); return; }
+  const emp=await carregarEmpresaCfg().catch(()=>null); const oficina=(emp&&(emp.fantasia||emp.razao))||'oficina';
+  const nome=String((c&&c.nome)||'').split(' ')[0]; const carro=v?nomeVeiculo(v):'seu carro';
+  const msg=`Olá${nome?' '+nome:''}! Aqui é da *${oficina}*. O orçamento do ${carro} está pronto: *${moneyFmt(d.total)}*.\n\nVeja os detalhes e aprove por aqui: ${d.url}\n\nQualquer dúvida é só responder esta mensagem.`;
+  const n=zapDoCliente(c);
+  logAcao('Mandou orçamento por link', o.codigo?('OS '+o.codigo):'OS', ((c&&c.nome)||'')+' · '+moneyFmt(d.total));
+  if(n) window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank');
+  pedirTexto(n?'O WhatsApp foi aberto com a mensagem. Se precisar, copie o link abaixo.':'Cliente sem WhatsApp cadastrado. Copie o link e mande por outro meio.',{titulo:'Link do orçamento',valor:d.url,somenteLeitura:true});
+  sincronizar(); }
+async function marcarRespostaVista(oid){ try{ await fetch(API+'/orcamento_visto',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ordem_id:oid})}); }catch(e){}
+  (state.orcamentos||[]).forEach(x=>{ if(x.ordem_id===oid&&x.decisao) x.visto=Date.now(); }); refreshAtual(); }
+function alertaRespostasOrcamento(){ if(!podeMandarOrcamento()) return '';
+  const novas=(state.orcamentos||[]).filter(x=>x.decisao&&!x.visto).sort((a,b)=>(b.quando||0)-(a.quando||0)); if(!novas.length) return '';
+  return `<div class="alert-lib" style="border-color:var(--green)"><div class="al-head" style="color:var(--green)">📲 ${novas.length===1?'Resposta de orçamento pelo link':novas.length+' respostas de orçamento pelo link'}</div>`+
+    novas.slice(0,6).map(x=>{ const o=getOS(x.ordem_id); const v=o?getVeiculo(o.veiculo_id):null; const ok=x.decisao==='aprovado';
+      return `<div class="al-row" onclick='go("os","${x.ordem_id}")'><div><div class="t">${ok?'✅ Aprovou':'⚠️ Não aprovou'} · ${esc(v?nomeVeiculo(v):'OS')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${esc(x.nome||'')} · ${quandoBR(x.quando)} · ${moneyFmt(x.total)}${!ok&&x.motivo?' · '+esc(x.motivo):''}</div></div><span class="al-go">Ver ›</span></div>`; }).join('')+'</div>'; }
 function avisarLiberado(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp cadastrado'); return; } if(typeof logAcao==='function') logAcao('Avisou cliente — carro pronto', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||''); window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msgLiberado(o)),'_blank'); }
 function contatarReativar(cid){ const c=getCliente(cid); if(!c) return; const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp'); return; }
   openModal(`<h3>Reativar — ${esc(c.nome)}</h3><p class="sub">Escolha o mimo e envie a mensagem carinhosa.</p>
@@ -518,7 +555,7 @@ function renderPainelTopo(){
   const podeFin=ehAdmin()||pode('valores');
   const recent=feitos.map(o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
     return `<div class="card srv" onclick='go("os","${o.id}")'><div class="row"><div><div class="t">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?` · ${esc(v.placa)}`:''}</div><div class="s">${esc((c&&c.nome)||'—')} · ${o.data?fmtBR(parseISO(o.data)):'—'}</div></div>${podeFin?`<span class="valor-tag" style="color:var(--green)">${moneyFmt(osTotal(o))}</span>`:''}</div></div>`; }).join('');
-  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaLib+painelDoDiaHtml()+`
+  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaRespostasOrcamento()+alertaLib+painelDoDiaHtml()+`
     <div class="painel-search" role="button" tabindex="0" onclick="abrirBusca()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBusca();}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <span>Buscar placa, nome, telefone, CPF ou nº da OS…</span></div>
@@ -1315,7 +1352,7 @@ function renderOsDet(id){
   // Cabeçalho comum
   let head=`<div class="det-head"><h2>OS · ${(st==='agendamento'||st==='faltou')?(o.agenda_data?fmtBR(parseISO(o.agenda_data)):'Agendamento'):fmtBR(parseISO(o.data))}</h2>
       <div class="acts">${st!=='executado'?`<button class="btn sm ghost" onclick='${(st==='agendamento'||st==='faltou')?`openAgendamento("${o.id}")`:`openOS("${o.id}")`}'>Editar</button>`:''}${(ehAdmin()||pode('auditoria'))?`<button class="btn sm ghost" onclick='abrirHistorico("ordens","${o.id}")'>🕘 Histórico</button>`:''}${pode('excluir')?`<button class="btn sm danger" onclick='delOS("${o.id}")'>Excluir</button>`:''}</div></div>
-    <div class="os-status-bar">${stBadge}<div class="acts">${acoesFase(o,st)}</div></div>
+    <div class="os-status-bar">${stBadge}<div class="acts">${acoesFase(o,st)}</div></div>${orcamentoLinkHtml(o,st)}
     <div class="panel" style="margin-top:8px"><div class="kv">
       <span class="k">Cliente</span><span class="v link" onclick='go("cliente","${c?.id}")'>${esc(c?.nome||'—')}</span>
       <span class="k">Veículo</span><span class="v link" onclick='go("veiculo","${v?.id}")'>${esc(v?nomeVeiculo(v):'—')} · ${esc(v?.placa||'')}</span>
@@ -4422,7 +4459,7 @@ function histLinha(h,comTipo){ const op=HIST_OP[h.operacao]||['•',h.operacao];
   const det=(h.mudancas||[]).map(m=>'<div class="s" style="margin-top:2px">'+esc(histTextoMud(m))+'</div>').join('');
   return `<div class="row" style="display:block${cor?';border-left:3px solid '+cor:''}"><div class="main"><div class="t">${op[0]} ${op[1]}${comTipo?(' '+esc((h.tipo||'').toLowerCase())+(h.rotulo?': '+esc(h.rotulo):'')):''}</div>
     <div class="s">👤 ${esc(h.quem_nome||'—')} · ${histQuando(h.quando)}${per}</div>${det}</div></div>`; }
-function histTextoMud(m){ const nome=(HIST_CAMPOS[m.campo]||m.campo); if(m.campo==='motivo') return m.para||'';
+function histTextoMud(m){ const nome=(HIST_CAMPOS[m.campo]||m.campo); if(m.campo==='motivo') return m.para||''; if(m.campo==='orcamento') return 'Orçamento: '+(m.para||'');
   if('mantido' in m) return nome+': ficou '+histVal(m.campo,histCurto(m.mantido))+'; a versão gravada depois ('+histVal(m.campo,histCurto(m.descartado))+') não entrou';
   if(m.lista){ const p=[]; if(m.lista.add.length) p.push('+ '+m.lista.add.join(', ')); if(m.lista.rem.length) p.push('− '+m.lista.rem.join(', '));
     m.lista.alt.forEach(a=>p.push(a.nome+' ('+Object.entries(a.campos).map(([k,v])=>(HIST_CAMPOS[k]||k)+' '+histVal(k,v[0])+' → '+histVal(k,v[1])).join('; ')+')')); return nome+': '+p.join(' · '); }
