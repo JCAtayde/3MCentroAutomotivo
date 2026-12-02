@@ -101,6 +101,10 @@ nota(9005, 0, 80, '', tp('91'));                        // pagamento a combinar 
 nota(9006, 0, 99, '', tp('90'), { fin: '4', tp_nf: '0', devolucao_forn: 1 }); // devolução: não gera conta
 nota(9007, 0, 120, dup(1, 20, 120), tp('15'), { status: 'cancelada' });
 nota(9008, 45, 410, dup(1, -15, 410), tp('15'));        // antiga
+// Notas emitidas inventadas: cliente c4, OS liberada com nota de peças e de serviço (ISS retido)
+linhas.push(ins('ordens', { id: 'o8', codigo: 'T008', veiculo_id: 'v4', status: 'liberado', data: iso(diasAtras(2)), km: 1, reclamacao: 'teste boletos', mecanico_id: 'm1', itens: [item('i9', 'Motor de partida', 1, 3699, 2000)], maodeobra: [mdo('d9', 'Serviço', 'm1', 1600)], midias: [], pecas_prev: [], descontos: [], criado: diasAtras(2), atualizado: agora }));
+linhas.push(ins('nfe_saida', { id: 'ns1', ordem_id: 'o8', modelo: '55', serie: '1', numero: 357, tp_amb: 1, status: 'autorizada', dh_emi: iso(hoje) + 'T10:00:00-03:00', valor: 3699, criado: agora }));
+linhas.push(ins('nfse_saida', { id: 'nv1', ordem_id: 'o8', tp_amb: 1, numero: '2', status: 'autorizada', valor: 1600, desconto: 0, iss_retido: 1, xml: '<valores><vISSQN>32.16</vISSQN><vTotalRet>32.16</vTotalRet></valores><dhEmi>' + iso(hoje) + 'T15:00:00-03:00</dhEmi>', criado: agora }));
 linhas.push(ins('caixa', { id: 'cx11', tipo: 'saida', data: iso(diasAtras(0)), valor: 350, forma: 'pix', taxa: 0, liquido: 350, descricao: 'peça lançada à mão', categoria: 'fornecedor', conta: 'banco', vencimento: '', pagamento: '', nota: '', parcelas: 1, criado: agora, atualizado: agora }));
 
 // ---------- grava ----------

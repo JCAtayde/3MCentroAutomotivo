@@ -27,6 +27,10 @@
  *   GET  contas_notas        notas para conferir (parcelas lidas do XML) e as já conferidas
  *   POST contas_nota         { chave, acao: 'lancar'|'ligar'|'dispensar'|'reabrir', parcelas?, caixa_ids?, motivo? }
  *
+ * Boletos a receber pelas notas emitidas (functions/_lib/contas-receber.js):
+ *   GET  receber_notas       OS com nota: o que falta receber, ISS retido e parcelas sugeridas
+ *   POST receber_nota        { acao: 'lancar', ordem_id, restante, iss, parcelas } | { acao: 'prazo'|'desmarcar', cliente_id, prazo? }
+ *
  * Regra fiscal de venda das peças (ver "Regra fiscal de venda das peças" abaixo):
  *   GET  regras             regra sugerida/ajustada/aprovada por peça, com o motivo e os avisos
  *   POST regra              { peca_id, acao: 'aprovar'|'ajustar'|'limpar', base?, regra?, obs, quem }
@@ -69,6 +73,7 @@
 import { EMPRESA_PADRAO, COD_UF, carregarEmpresa, salvarEmpresa, emitenteNFe } from '../../../_lib/empresa.js';
 import { permissoesDoUsuario } from '../../../_lib/permissoes.js';
 import { umaVez, coluna } from '../../../_lib/esquema.js';
+import { listarReceber, decidirReceber, podeReceberNota } from '../../../_lib/contas-receber.js';
 import { listarContasNota, decidirContaNota, contarParaConferir, podeContaNota } from '../../../_lib/contas-nota.js';
 import { garantirTabelaNfse, configNfse, salvarConfigNfse, emitirNfse, cancelarNfse, danfseHtml, linksNfse } from '../../../_lib/nfse.js';
 
@@ -1342,6 +1347,15 @@ export async function onRequest(context) {
       let certVence = null; try { certVence = cert ? JSON.parse(cert.valor).validoAte : null; } catch (e) { /* ignora */ }
       return jsonResp({ novas: n ? n.n : 0, lista: lista.results || [], auto: ultimaAuto, certificadoVence: certVence,
         contas: podeContaNota(perm) ? await contarParaConferir(DB) : 0 });
+    }
+    // Boletos a receber pelas notas emitidas da OS.
+    if (acao === 'receber_notas' || acao === 'receber_nota') {
+      if (!podeReceberNota(perm)) return jsonResp({ error: 'Sem permissão para recebimentos.' }, 403);
+      if (request.method === 'GET' && acao === 'receber_notas') return jsonResp(await listarReceber(DB, url.searchParams.get('ordem_id') || ''));
+      if (request.method === 'POST' && acao === 'receber_nota') {
+        const { status, ...r } = await decidirReceber(DB, context.data.usuario, await request.json().catch(() => ({})));
+        return jsonResp(r, status || 200);
+      }
     }
     // Contas a pagar pela nota: montar (sem gravar) e o ok da pessoa.
     if (acao === 'contas_notas' || acao === 'contas_nota') {

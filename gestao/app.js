@@ -1709,7 +1709,7 @@ function acoesFase(o,st){
 }
 function renderPagamentosOS(o){
   const pgs=pagamentosOS(o.id); const pago=pagoOS(o.id); const rest=restanteOS(o);
-  const linhas=pgs.map(m=>`<div class="row"><div class="main"><div class="t">${formaLabel(m.forma)}${m.forma==='cartao'?(' '+cartaoLabel(m)):''}</div><div class="s">${fmtBR(parseISO(m.data))}${m.forma==='cartao'&&m.taxa?(' · taxa '+moneyFmt(m.taxa)):''}</div></div><div class="acts"><span class="valor-tag" style="color:var(--green)">+${moneyFmt(m.valor)}</span>${pode('excluir')?`<button class="btn sm ghost" onclick='removerPagamento("${m.id}","${o.id}")'>✕</button>`:''}</div></div>`).join('');
+  const linhas=pgs.map(m=>`<div class="row"><div class="main"><div class="t">${formaLabel(m.forma)}${m.forma==='cartao'?(' '+cartaoLabel(m)):''}</div><div class="s">${fmtBR(parseISO(m.data))}${m.forma==='cartao'&&m.taxa?(' · taxa '+moneyFmt(m.taxa)):m.forma==='boleto'&&Number(m.taxa)>0?(' · boleto '+moneyFmt(m.liquido)+' + ISS retido '+moneyFmt(m.taxa)):''}</div></div><div class="acts"><span class="valor-tag" style="color:var(--green)">+${moneyFmt(m.valor)}</span>${pode('excluir')?`<button class="btn sm ghost" onclick='removerPagamento("${m.id}","${o.id}")'>✕</button>`:''}</div></div>`).join('');
   const podeVal=pode('valores'); const fase=osStatus(o);
   const faseAdiant=(fase==='aguardando'||fase==='andamento');
   const faseReceber=(fase==='liberado'||fase==='executado');
@@ -1725,6 +1725,7 @@ function renderPagamentosOS(o){
   if(descontoTotal(o)>0) bloco+=`<div class="os-total"><span class="l">Subtotal</span><span class="v">${moneyFmt(osTotalBruto(o))}</span></div><div class="os-total"><span class="l">Descontos</span><span class="v" style="color:var(--amber)">− ${moneyFmt(descontoTotal(o))}</span></div><div class="os-total"><span class="l"><b>Total com desconto</b></span><span class="v"><b>${moneyFmt(osTotal(o))}</b></span></div>`;
   bloco+=`<div class="os-total"><span class="l">${faseAdiant?'Adiantado':'Pago'}</span><span class="v" style="color:var(--green)">${moneyFmt(pago)}</span></div>
     <div class="os-total"><span class="l"><b>Restante</b></span><span class="v"><b style="color:${rest>0?'var(--red)':'var(--green)'}">${moneyFmt(rest)}</b></span></div>`;
+  if(faseReceber && rest>0.005 && podeReceberNota()) bloco+=`<div class="form-actions" style="margin-top:8px"><button class="btn" onclick='abrirReceberNota("${o.id}")'>📄 Gerar contas a receber (boleto)</button></div>`;
   if(faseAdiant && podeVal) bloco+=`<div class="form-actions" style="margin-top:8px"><button class="btn" onclick='pagamentoModal("${o.id}","adiantamento")'>💵 Adiantamento</button></div>`;
   return bloco;
 }
@@ -3228,17 +3229,106 @@ function renderSaldos(){
     ${pag.length?`<div class="collapse-head" onclick="toggleAPagar()"><div><div class="t">🔴 Contas a pagar</div><div class="s">${pag.length} conta(s) em aberto · toque para ${saldoAPagarAberto?'recolher':'ver e pagar'}</div></div><div class="ch-right"><b style="color:var(--red)">−${moneyFmt(totalPag)}</b><span class="chev-tog">${saldoAPagarAberto?'▾':'▸'}</span></div></div>${saldoAPagarAberto?`<div class="collapse-body">${pagCards}</div>`:''}`:'<div class="hint" style="margin-top:12px">Nenhuma conta a pagar em aberto.</div>'}`;
 }
 function toggleAPagar(){ saldoAPagarAberto=!saldoAPagarAberto; renderSaldos(); }
+/* ---- Boletos a receber pelas notas emitidas da OS: o sistema sugere, a pessoa confere e dá o ok (functions/_lib/contas-receber.js).
+   Nas parcelas, valor = o que o cliente paga no boleto. O ISS retido vai junto, como a taxa do cartão: quita a OS, mas não entra no banco. ---- */
+let receberDados=null, receberErro='', receberBuscando=false, receberEm=0, rnItem=null, rnParc=[];
+function podeReceberNota(){ return ehAdmin()||(!ehMecRestrito()&&pode('receber')&&pode('valores')); }
+let receberUma=null;
+async function carregarReceber(oid){ const r=await fetch(API_FISCAL+'/receber_notas'+(oid?'?ordem_id='+encodeURIComponent(oid):'')); const d=await r.json().catch(()=>({})); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status)); if(oid){ receberUma=(d.itens||[])[0]||null; return; } receberDados=d; receberErro=''; receberEm=Date.now(); }
+function receberAtualizar(){ return carregarReceber().catch(e=>{ receberErro=e.message; }).then(()=>{ if(document.querySelector('[data-screen="boletos"].active')) renderBoletosReceber(); }); }
+function receberNotasHtml(){ if(!podeReceberNota()) return '';
+  if((!receberDados||Date.now()-receberEm>120000)&&!receberBuscando&&!receberErro){ receberBuscando=true; receberAtualizar().then(()=>{ receberBuscando=false; }); }
+  if(receberErro) return `<div class="note" style="white-space:normal;margin-bottom:10px">Não consegui ler as notas: ${esc(receberErro)} <a href="#" style="color:var(--gold)" onclick="event.preventDefault(); receberErro=''; renderBoletosReceber()">Tentar de novo</a></div>`;
+  if(!receberDados) return '<div class="note" style="margin-bottom:10px">Procurando notas para conferir…</div>';
+  const its=receberDados.itens.filter(i=>i.pronta&&i.marcado), canc=receberDados.itens.filter(i=>i.alerta_cancelada);
+  return `${canc.map(i=>`<div class="note" style="white-space:normal;border-color:var(--red);margin-bottom:8px">⚠️ Uma nota de <b>${esc(i.cliente)}</b> foi cancelada, mas os boletos continuam em aberto. Confira.</div>`).join('')}
+    <div class="section-label">🧾 Notas emitidas para conferir${its.length?' ('+its.length+')':''}</div>
+    ${its.length?`<div class="rows">${its.map(i=>`<div class="row click" onclick='abrirReceberNota("${i.ordem_id}")'><div class="main"><div class="t">${esc(i.cliente)}</div><div class="s">${esc(i.carro)} · ${i.notas.map(n=>esc(n.tipo)+' '+esc(n.numero)).join(' + ')} · emitida em ${fmtBR(parseISO(i.emissao))}</div></div><span class="valor-tag" style="margin-left:auto">${moneyFmt(i.restante)}</span>${chev()}</div>`).join('')}</div>`
+      :`<div class="hint" style="margin:0 2px 8px">${receberDados.clientes.length?'Nenhuma nota para conferir. ✅':'Para começar: abra a OS do cliente e toque em “Gerar contas a receber”, ou use “+ Novo boleto”.'}</div>`}
+    ${receberDados.clientes.length?`<details style="margin:8px 2px 12px"><summary style="cursor:pointer;color:var(--muted);font-size:var(--fs-sm)">Clientes que pagam por boleto (${receberDados.clientes.length})</summary><div class="rows" style="margin-top:8px">${receberDados.clientes.map(c=>`<div class="row"><div class="main"><div class="t">${esc(c.nome)}</div><div class="s">${c.prazo?esc(c.prazo)+' dias':'sem prazo guardado'}</div></div><div class="acts"><button class="btn sm ghost" onclick='rnEditarPrazo("${c.id}")'>Mudar prazo</button><button class="btn sm ghost" onclick='rnDesmarcar("${c.id}")'>Tirar</button></div></div>`).join('')}</div></details>`:''}`; }
+async function rnEditarPrazo(cid){ const c=receberDados.clientes.find(x=>x.id===cid); if(!c) return; const p=await pedirTexto('Prazo dos boletos, em dias. Exemplo: 30/60/90',{titulo:c.nome,valor:c.prazo,ok:'Guardar'}); if(p==null) return;
+  try{ await fiscalPost('receber_nota',{acao:'prazo',cliente_id:cid,prazo:p}); toast('Prazo guardado ✓'); receberAtualizar(); }catch(e){ avisar(e.message,{tipo:'erro'}); } }
+async function rnDesmarcar(cid){ const c=receberDados.clientes.find(x=>x.id===cid); if(!c||!await perguntar('As notas de '+c.nome+' deixam de aparecer aqui para conferir. Os boletos já lançados continuam.',{titulo:'Tirar da lista?',sim:'Tirar'})) return;
+  try{ await fiscalPost('receber_nota',{acao:'desmarcar',cliente_id:cid}); receberAtualizar(); }catch(e){ avisar(e.message,{tipo:'erro'}); } }
+let rnTotalManual=false, rnPedido='', rnEnviando=false;
+async function abrirReceberNota(oid){
+  try{ await termoSincronizar(); await carregarReceber(oid); }catch(e){ avisar(e.message,{tipo:'erro',titulo:'Boletos a receber'}); return; }
+  const i=receberUma; if(!i){ avisar('OS não encontrada.'); return; }
+  if(i.lancado){ avisar('Os boletos desta OS já foram lançados'+(i.lancado.quem?' por '+i.lancado.quem:'')+': '+i.lancado.parcelas+' boleto(s), '+moneyFmt(i.lancado.valor)+'.'); return; }
+  if(!(i.restante>0)){ avisar('Esta OS não tem mais nada a receber.'); return; }
+  if(!['liberado','executado'].includes(i.status)){ avisar('A OS precisa estar liberada ou executada.'); return; }
+  rnItem=i; rnParc=i.parcelas.map(p=>({...p})); rnTela(`<p class="sub">${esc(i.cliente)}${i.carro?' · '+esc(i.carro):''}</p>
+    <div class="panel"><div class="kv">${i.notas.map(n=>`<span class="k">Nota de ${esc(n.tipo)} ${esc(n.numero)}</span><span class="v">${moneyFmt(n.valor)}</span>`).join('')}<span class="k">Total da OS</span><span class="v">${moneyFmt(i.total)}</span>${i.pago>0?`<span class="k">Já recebido ou lançado</span><span class="v">${moneyFmt(i.pago)}</span>`:''}<span class="k"><b>Falta receber</b></span><span class="v"><b>${moneyFmt(i.restante)}</b></span></div></div>
+    ${i.notas.length&&i.difere?`<div class="note" style="white-space:normal;border-color:var(--amber);margin-top:8px">⚠️ As notas somam ${moneyFmt(i.total_notas)}, mas a OS é de ${moneyFmt(i.total)}.</div>`:''}`); }
+// Boleto sem OS: escolhe o cliente e digita tudo.
+async function abrirReceberAvulso(){ try{ await carregarReceber(); }catch(e){ avisar(e.message,{tipo:'erro'}); return; }
+  rnItem={avulso:true,restante:0,iss:0,notas:[],prazo:'',marcado:false,emissao:toISO(hoje())}; rnParc=[{valor:0,venc:''}];
+  rnTela(`<div class="field"><label>Cliente</label><select id="rnCli" onchange="rnCliente()"><option value="">— escolha —</option>${(state.clientes||[]).slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')).map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
+    <div id="rnAviso"></div><div class="field"><label>Descrição (opcional)</label><input id="rnDesc" maxlength="100" placeholder="Ex.: serviços de novembro"></div>`); }
+function rnCliente(){ const cid=val('rnCli'), c=(receberDados&&receberDados.clientes||[]).find(x=>x.id===cid);
+  rnItem.cliente_id=cid; rnItem.marcado=!!c; rnItem.prazo=c?c.prazo:'';
+  document.getElementById('rnMarcar').checked=!!c; document.getElementById('rnPrazo').value=rnItem.prazo; document.getElementById('rnPrazoWrap').style.display=c?'':'none'; if(c&&c.prazo) rnUsarPrazo();
+  const abertas=(state.ordens||[]).filter(o=>{ const v=getVeiculo(o.veiculo_id); return v&&v.cliente_id===cid&&['liberado','executado'].includes(osStatus(o))&&restanteOS(o)>0.005; });
+  document.getElementById('rnAviso').innerHTML=abertas.length?`<div class="note" style="white-space:normal;border-color:var(--amber);margin-bottom:10px">⚠️ Este cliente tem OS com valor a receber. Se o boleto for de uma delas, toque nela, para a OS não continuar em aberto:
+    ${abertas.slice(0,8).map(o=>`<div style="margin-top:8px"><button class="btn sm" onclick='abrirReceberNota("${o.id}")'>${esc(nfeOsRotulo(o))} · ${moneyFmt(restanteOS(o))}</button></div>`).join('')}</div>`:''; }
+function rnTela(topo){ const i=rnItem; rnTotalManual=false; rnEnviando=false; rnPedido=uid();
+  const venc1=(rnParc[0]&&rnParc[0].venc)||addDiasISO(toISO(hoje()),30);
+  rnParc.forEach((p,k)=>{ if(!p.venc) p.venc=addDiasISO(venc1,30*k); });
+  openModal(`<h3>Gerar contas a receber (boleto)</h3>${topo}
+    <div class="grid2" style="margin-top:10px"><div class="field"><label>Valor total dos boletos</label><input id="rnTot" inputmode="decimal" value="${rnParc.some(p=>p.valor>0)?moneyInput(rnSomaParc()):''}" placeholder="0,00" oninput="rnTotalManual=true; rnDividir()"></div>
+      <div class="field"><label>Quantidade de parcelas</label><select id="rnQtd" onchange="rnMudarQtd()">${Array.from({length:24},(_,k)=>`<option value="${k+1}" ${rnParc.length===k+1?'selected':''}>${k+1}x</option>`).join('')}</select></div></div>
+    <div class="field"><label>1º vencimento (os outros vão de 30 em 30 dias; depois ajuste cada um)</label><input id="rnVenc1" type="date" value="${venc1}" onchange="rnMudarVenc1()"></div>
+    <div id="rnBox"></div>
+    <details style="margin-top:12px" ${i.iss>0?'open':''}><summary style="cursor:pointer;color:var(--muted);font-size:var(--fs-sm)">ISS retido pelo cliente</summary>
+      <div class="field" style="margin-top:8px"><label>Valor do ISS (o cliente paga à parte; não vem no boleto)</label><input id="rnIss" inputmode="decimal" value="${i.iss?moneyInput(i.iss):''}" placeholder="0,00" oninput="rnMudarIss()"></div></details>
+    <div class="field" style="margin-top:10px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="rnMarcar" style="width:18px;height:18px;flex:none;margin:0" ${i.marcado?'checked':''} onchange="document.getElementById('rnPrazoWrap').style.display=this.checked?'':'none'"><span>Este cliente costuma pagar por boleto</span></label>
+      <div id="rnPrazoWrap" style="display:${i.marcado?'':'none'};margin-top:8px"><label>Prazo para sugerir da próxima vez, em dias</label><div style="display:flex;gap:8px"><input id="rnPrazo" value="${esc(i.prazo)}" placeholder="30/60/90"><button type="button" class="btn sm" onclick="rnUsarPrazo()">Usar agora</button></div></div></div>
+    <div class="form-actions"><button class="btn gold" id="rnOk" onclick="rnLancar()">✅ Ok, lançar em Boletos a receber</button><button class="btn ghost" onclick="descartarModal()">Voltar</button></div>`);
+  rnDesenhar(); }
+function moneyInput(v){ return (Number(v)||0).toFixed(2).replace('.',','); }
+function rnSomaParc(){ return Math.round(rnParc.reduce((s,p)=>s+(Number(p.valor)||0),0)*100)/100; }
+function rnIssValor(){ return Math.max(0,moneyParse(val('rnIss'))); }
+function rnDesenhar(){ const b=document.getElementById('rnBox'); if(!b) return;
+  b.innerHTML=`<div class="lbl-perfil" style="margin:4px 2px 6px">Parcelas — mude o valor e a data de cada uma</div>`+rnParc.map((p,i)=>`<div class="cp-parc"><span class="pr-n">${i+1}ª</span><input class="pr-val" aria-label="Valor da ${i+1}ª parcela" inputmode="decimal" value="${p.valor?moneyInput(p.valor):''}" oninput="rnParc[${i}].valor=moneyParse(this.value); rnSoma()" placeholder="0,00"><input class="pr-date" aria-label="Vencimento da ${i+1}ª parcela" type="date" value="${p.venc||''}" onchange="rnParc[${i}].venc=this.value"></div>`).join('')
+    +`<div class="hint" id="rnSoma" style="margin-top:8px"></div>`; rnSoma(); }
+function rnDividir(){ const t=Math.round(moneyParse(val('rnTot'))*100), n=rnParc.length, b=Math.floor(t/n); rnParc.forEach((p,i)=>{ p.valor=(i===n-1?t-b*(n-1):b)/100; }); rnDesenhar(); }
+function rnMudarQtd(){ const n=Math.max(1,Math.min(24,parseInt(val('rnQtd'))||1)); rnParc.length=Math.min(rnParc.length,n);
+  while(rnParc.length<n){ const u=rnParc[rnParc.length-1]; rnParc.push({valor:0,venc:addDiasISO((u&&u.venc)||val('rnVenc1')||toISO(hoje()),30)}); } rnDividir(); }
+function rnMudarVenc1(){ const d=val('rnVenc1'); if(!d) return; rnParc.forEach((p,i)=>{ p.venc=addDiasISO(d,30*i); }); rnDesenhar(); }
+function rnMudarIss(){ if(!rnItem.avulso&&!rnTotalManual){ document.getElementById('rnTot').value=moneyInput(Math.max(0,rnItem.restante-rnIssValor())); rnDividir(); } else rnSoma(); }
+function rnUsarPrazo(){ const s=val('rnPrazo').trim(); if(!/^\d{1,3}(\s*[\/,;]\s*\d{1,3})*$/.test(s)){ toast('Escreva assim: 30/60/90'); return; }
+  rnParc=s.split(/\D+/).slice(0,24).map(d=>({valor:0,venc:addDiasISO(rnItem.emissao,Number(d))})); document.getElementById('rnQtd').value=String(rnParc.length); document.getElementById('rnVenc1').value=rnParc[0].venc; rnDividir(); }
+function rnTotal(){ return Math.round((rnSomaParc()+rnIssValor())*100)/100; }
+function rnSoma(){ const e=document.getElementById('rnSoma'); if(!e||!rnItem) return; const p=rnSomaParc(), digitado=Math.round(moneyParse(val('rnTot'))*100)/100, t=rnTotal(), dif=Math.round((t-rnItem.restante)*100)/100, d2=Math.round((p-digitado)*100)/100;
+  e.innerHTML=`Parcelas somam <b>${moneyFmt(p)}</b>${Math.abs(d2)>=0.005?` · <b style="color:var(--amber)">${moneyFmt(Math.abs(d2))} ${d2>0?'a mais':'a menos'} que o total digitado</b>`:' · <b style="color:var(--green)">bate com o total ✓</b>'}${rnItem.avulso?'':'<br>'+(rnIssValor()?'Com o ISS: '+moneyFmt(t)+' · ':'')+'OS: '+moneyFmt(rnItem.restante)+(Math.abs(dif)>=0.005?` · <b style="color:var(--amber)">${moneyFmt(Math.abs(dif))} ${dif>0?'a mais':'a menos'}</b>`:'')}`; }
+async function rnLancar(){ if(rnEnviando) return; const i=rnItem;
+  if(i.avulso&&!i.cliente_id){ toast('Escolha o cliente'); return; }
+  for(let k=0;k<rnParc.length;k++){ if(!(rnParc[k].valor>0)){ toast('Confira o valor da '+(k+1)+'ª parcela'); return; } if(!rnParc[k].venc){ toast('Informe o vencimento da '+(k+1)+'ª parcela'); return; } }
+  const p=rnSomaParc(), digitado=Math.round(moneyParse(val('rnTot'))*100)/100;
+  if(Math.abs(p-digitado)>=0.005&&!await perguntar('Total digitado: '+moneyFmt(digitado)+'\nParcelas somam: '+moneyFmt(p)+'\n\nVale a soma das parcelas. Está certo?',{titulo:'A soma não bate',sim:'Está certo'})) return;
+  const t=rnTotal(), dif=Math.round((t-i.restante)*100)/100;
+  if(!i.avulso&&Math.abs(dif)>=0.005&&!await perguntar('Falta receber na OS: '+moneyFmt(i.restante)+'\nVocê vai lançar: '+moneyFmt(t)+(rnIssValor()?' (com o ISS)':'')+'\n\n'+(dif<0?'Vão continuar em aberto na OS '+moneyFmt(-dif)+'.':'São '+moneyFmt(dif)+' a mais que a OS.')+' Está certo?',{titulo:'Valor diferente da OS',sim:'Está certo'})) return;
+  const marcar=document.getElementById('rnMarcar').checked, prazo=val('rnPrazo').trim(); const b=document.getElementById('rnOk'); if(b) b.disabled=true; rnEnviando=true;
+  try{
+    if(marcar!==!!i.marcado||(marcar&&prazo!==i.prazo)) await fiscalPost('receber_nota',{acao:marcar?'prazo':'desmarcar',cliente_id:i.cliente_id,prazo});
+    await fiscalPost('receber_nota',{acao:'lancar',...(i.avulso?{cliente_id:i.cliente_id,descricao:val('rnDesc'),pedido:rnPedido}:{ordem_id:i.ordem_id,restante:i.restante}),iss:rnIssValor(),parcelas:rnParc.map(x=>({valor:x.valor,venc:x.venc}))});
+  }catch(e){ rnEnviando=false; if(b) b.disabled=false; avisar(e.message,{tipo:'erro',titulo:'Boletos a receber'}); return; }
+  closeModal(); toast(rnParc.length===1?'Boleto lançado ✓':rnParc.length+' parcelas lançadas ✓'); await sincronizar();
+  // OS liberada e toda coberta pelos boletos: finaliza, igual ao recebimento por boleto feito à mão.
+  const o=i.avulso?null:getOS(i.ordem_id); if(o&&osStatus(o)==='liberado'&&restanteOS(o)<=0.005){ const loj=osEhLojista(o); if(loj){ fixarFechamentoOS(o); if(!o.data) o.data=toISO(hoje()); } else { o.data=toISO(hoje()); if(!o.fechado_em) o.fechado_em=toISO(hoje()); }
+    o.status='executado'; o.atualizado=Date.now(); logAcao('Recebeu/finalizou OS', o.codigo?('OS '+o.codigo):'OS','boletos '+moneyFmt(t)); salvar(); }
+  await receberAtualizar(); refreshAtual(); }
 function renderBoletosReceber(){
   const box=document.getElementById('boletosBox'); if(!box) return;
   if(!ehAdmin()&&!pode('editar')&&!pode('valores')){ box.innerHTML='<div class="note empty-note">Você não tem permissão para ver os boletos.</div>'; return; }
   const hojeI=toISO(hoje());
   const bol=(state.caixa||[]).filter(m=>m.tipo==='entrada'&&m.forma==='boleto'&&!m.pagamento).sort((a,b)=>String(a.vencimento||'').localeCompare(String(b.vencimento||'')));
-  const total=bol.reduce((s,m)=>s+(Number(m.valor)||0),0);
+  const total=bol.reduce((s,m)=>s+valorBanco(m),0); // o que o cliente paga (sem o ISS retido)
   const cards=bol.map(m=>{ const o=m.ordem_id?getOS(m.ordem_id):null; const v=o?getVeiculo(o.veiculo_id):null; const c=v?getCliente(v.cliente_id):null;
     const venc=m.vencimento; const atrasado=venc&&venc<hojeI;
-    return `<div class="card"><div class="row"><div><div class="t">📄 ${esc((c&&c.nome)||m.descricao||'Boleto')}</div><div class="s">${v?esc(nomeVeiculo(v))+' · ':''}${venc?('vence '+fmtBR(parseISO(venc))):'sem vencimento'}${atrasado?' · <b style="color:var(--red)">vencido</b>':''}</div></div><span class="valor-tag" style="color:var(--amber)">${moneyFmt(Number(m.valor)||0)}</span></div>
+    return `<div class="card"><div class="row"><div><div class="t">📄 ${esc((c&&c.nome)||m.descricao||'Boleto')}</div><div class="s">${v?esc(nomeVeiculo(v))+' · ':''}${venc?('vence '+fmtBR(parseISO(venc))):'sem vencimento'}${atrasado?' · <b style="color:var(--red)">vencido</b>':''}${Number(m.taxa)>0?' · ISS retido '+moneyFmt(m.taxa):''}</div></div><span class="valor-tag" style="color:var(--amber)">${moneyFmt(valorBanco(m))}</span></div>
       <div class="form-actions" style="margin-top:8px"><button class="btn sm green" onclick='confirmarBoleto("${m.id}")'>✓ Confirmar pagamento</button>${o?`<button class="btn sm ghost" onclick='go("os","${m.ordem_id}")'>Ver OS</button>`:''}</div></div>`; }).join('');
-  box.innerHTML=`<div class="hint" style="margin:2px 2px 12px">Boletos que os clientes ainda não pagaram. Ao confirmar o pagamento, o valor cai no banco em 3 dias.</div>
+  box.innerHTML=receberNotasHtml()+`<div class="section-label"><span>Em aberto</span>${podeReceberNota()?'<button class="btn sm gold" onclick="abrirReceberAvulso()">+ Novo boleto</button>':''}</div><div class="hint" style="margin:2px 2px 12px">Boletos que os clientes ainda não pagaram. Ao confirmar o pagamento, o valor cai no banco em 3 dias.</div>
     ${bol.length?cards:emptyState('Nenhum boleto a receber','Tudo em dia por aqui. 👍')}
     ${bol.length?`<div class="totline"><span><b>Total a receber em boletos</b></span><b style="color:var(--amber)">${moneyFmt(total)}</b></div>`:''}`;
 }
