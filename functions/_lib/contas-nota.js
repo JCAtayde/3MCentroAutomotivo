@@ -74,7 +74,9 @@ const SQL_NOTA = `SELECT chave,status,numero,serie,nome_emit,fornecedor_id,dh_em
 /** Tabela e a data de corte: as notas aparecem como novas a partir do dia 1º do mês em que o recurso foi ligado. */
 export async function garantirContasNota(DB) {
   await umaVez('contas-nota', () => DB.batch([DB.prepare(SQL_CONTAS_NOTA), DB.prepare('CREATE TABLE IF NOT EXISTS fiscal_config (chave TEXT PRIMARY KEY, valor TEXT)'),
-    DB.prepare("INSERT OR IGNORE INTO fiscal_config (chave,valor) VALUES ('contas_desde',?)").bind(hojeBR().slice(0, 8) + '01')]));
+    DB.prepare("INSERT OR IGNORE INTO fiscal_config (chave,valor) VALUES ('contas_desde',?)").bind(hojeBR().slice(0, 8) + '01'),
+    // O dono pediu (02/12/2026): contas pela nota só de novembro de 2026 em diante.
+    DB.prepare("UPDATE fiscal_config SET valor='2026-11-01' WHERE chave='contas_desde' AND valor='2026-12-01'")]));
 }
 async function desde(DB) {
   return (await DB.prepare("SELECT valor FROM fiscal_config WHERE chave='contas_desde'").first()).valor;
@@ -101,8 +103,8 @@ export async function listarContasNota(DB) {
     const vale = d && (d.situacao === 'dispensada' || vivas.length > 0);
     if (vale) { itens.push({ ...base, situacao: d.situacao, valor_lancado: d.valor_lancado, motivo: d.motivo, quem: d.quem_nome, quando: d.quando, grupo: d.grupo, formas: cob.formas,
       alerta_cancelada: n.status === 'cancelada' && d.situacao === 'lancada' && vivas.some(c => !c.pagamento) }); continue; }
-    if (n.status !== 'completa' || cob.devolucao) continue;
-    itens.push({ ...base, situacao: cob.semCobranca ? 'sem_cobranca' : 'conferir', antiga: dia(n.dh_emi) < corte, parcelas: cob.parcelas, da_nota: cob.daNota, formas: cob.formas, soma: cob.soma,
+    if (n.status !== 'completa' || cob.devolucao || dia(n.dh_emi) < corte) continue; // antes do corte não aparece
+    itens.push({ ...base, situacao: cob.semCobranca ? 'sem_cobranca' : 'conferir', parcelas: cob.parcelas, da_nota: cob.daNota, formas: cob.formas, soma: cob.soma,
       difere: cob.difere, conta_excluida: !!d, parecidas: parecidas(n, cob, cx, ligadas) });
   }
   return { itens, desde: corte };
