@@ -70,3 +70,10 @@ test('Executados: a data que vale é a do fechamento (OS de lojista não some no
   const ord = [...l].sort((x, y) => g.dataListaExecutado(y).localeCompare(g.dataListaExecutado(x))).map(x => x.id);
   if (ord.join() !== 'urban,a,velha') throw new Error(ord.join());
 });
+
+test('Contas a pagar: conta de uma parcela só (sem grupo) abre para pagar e não pega outra', async () => {
+  const { carregar } = await import('./carregar-gestao.mjs'); const g = carregar(['contaDoGrupo']);
+  const ok = (a, b) => { if (a !== b) throw new Error('esperado ' + b); };
+  ok(g.contaDoGrupo({ id: 'a' }, '_a'), true); ok(g.contaDoGrupo({ id: 'a' }, 'a'), true); ok(g.contaDoGrupo({ id: 'b' }, '_a'), false);
+  ok(g.contaDoGrupo({ id: 'a', parcela_grupo: 'g1' }, 'g1'), true); ok(g.contaDoGrupo({ id: 'a', parcela_grupo: 'g1' }, 'g2'), false);
+});

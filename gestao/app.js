@@ -4697,6 +4697,8 @@ function relDashboard(){ const A=relPer,B=relPerB;
 }
 /* ===== CONTAS A PAGAR ===== */
 function contasPagarAbertas(){ return (state.caixa||[]).filter(m=>m.tipo==='saida'&&(m.forma==='cartao'||m.forma==='boleto')&&!m.pagamento); }
+// Conta sem grupo (uma parcela só) usa a chave '_'+id.
+function contaDoGrupo(x,key){ return x.parcela_grupo?x.parcela_grupo===key:(x.id===key||'_'+x.id===key); }
 function contasPagarGrupos(){ const map={}; contasPagarAbertas().forEach(m=>{ const k=m.parcela_grupo||('_'+m.id); (map[k]=map[k]||[]).push(m); });
   return Object.entries(map).map(([k,list])=>{ list.sort((a,b)=>String(a.vencimento||'').localeCompare(String(b.vencimento||''))); const g=list[0]; return {key:k,list,total:list.reduce((s,m)=>s+(Number(m.valor)||0),0),prox:list[0].vencimento,nota:g.nota,fornecedor_id:g.fornecedor_id,desc:g.descricao}; }).sort((a,b)=>String(a.prox||'').localeCompare(String(b.prox||''))); }
 let audFiltroUser='', audBusca='';
@@ -4901,7 +4903,7 @@ function salvarContaPagar(){ let fornecedor_id=val('cpForn');
   cpParc.forEach((p,i)=>{ const v=Math.round((Number(p.valor)||0)*100)/100;
     state.caixa.push({id:uid(),ordem_id:null,tipo:'saida',data:hoje0,valor:v,forma:'boleto',taxa:0,liquido:v,descricao:(desc||'Conta a pagar')+(nota?(' · NF '+nota):'')+(n>1?(' ('+(i+1)+'/'+n+')'):''),categoria:'fornecedor',funcionario_id:'',socio:'',conta:'banco',vencimento:p.venc,pagamento:'',fornecedor_id,parcela_grupo:grupo,nota,criado:Date.now()}); });
   salvar(); closeModal(); renderContasPagar(); toast(n>1?(n+' parcelas cadastradas ✓'):'Conta cadastrada ✓'); }
-function openPagarNota(key){ const arr=(state.caixa||[]).filter(x=>!x.pagamento&&(x.parcela_grupo===key||x.id===key)).sort((a,b)=>String(a.vencimento||'').localeCompare(String(b.vencimento||''))); if(!arr.length){ toast('Nada em aberto'); return; }
+function openPagarNota(key){ const arr=(state.caixa||[]).filter(x=>!x.pagamento&&contaDoGrupo(x,key)).sort((a,b)=>String(a.vencimento||'').localeCompare(String(b.vencimento||''))); if(!arr.length){ toast('Nada em aberto'); return; }
   const g=arr[0];
   openModal(`<h3>Pagar — ${g.nota?('NF '+esc(g.nota)):'Boleto'}</h3><p class="sub">${g.fornecedor_id?esc(fornecedorNome(g.fornecedor_id)):(g.descricao?esc(g.descricao):'')} · marque o que vai pagar</p>
     ${arr.map(m=>`<label class="tog-perfil"><span>Vence ${fmtBR(parseISO(m.vencimento))} · <b>${moneyFmt(m.valor)}</b></span><input type="checkbox" data-pg="${m.id}" checked onchange="pgnTotal()"></label>`).join('')}
@@ -4912,7 +4914,7 @@ function openPagarNota(key){ const arr=(state.caixa||[]).filter(x=>!x.pagamento&
 }
 function pgnTotal(){ let t=0; document.querySelectorAll('[data-pg]:checked').forEach(e=>{ const m=(state.caixa||[]).find(x=>x.id===e.dataset.pg); if(m) t+=Number(m.valor)||0; }); const el=document.getElementById('pgnTot'); if(el) el.textContent=moneyFmt(t); }
 function excluirContaPagar(key){ if(!pode('excluir')){ toast('Sem permissão para excluir'); return; }
-  const arr=(state.caixa||[]).filter(x=>!x.pagamento&&(x.parcela_grupo===key||x.id===key)); if(!arr.length){ toast('Nada em aberto para excluir'); return; }
+  const arr=(state.caixa||[]).filter(x=>!x.pagamento&&contaDoGrupo(x,key)); if(!arr.length){ toast('Nada em aberto para excluir'); return; }
   const g=arr[0];
   confirmar('Excluir esta fatura'+(g.nota?(' (NF '+g.nota+')'):'')+' e suas '+arr.length+' parcela(s) em aberto? As parcelas já pagas, se houver, continuam no caixa.', function(){
     const ids=new Set(arr.map(x=>x.id));
