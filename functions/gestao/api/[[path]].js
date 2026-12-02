@@ -10,6 +10,8 @@ import { SQL_TABELA_LIXEIRA, linhasLixeira, ordemRestauracao, NOME_TABELA, rotul
 import { mesclarLinha, precisaMesclar } from '../../_lib/mesclar.js';
 import { SQL_TABELA as SQL_ORCAMENTO, DIAS_VALIDADE, novoToken, faltasAprovacao } from '../../_lib/orcamento-link.js';
 import { totaisOS, impressaoOrcamento } from '../../_lib/contas-os.js';
+import { garantirTermos } from '../../_lib/termo.js';
+import { rotaTermo, listaTermos } from '../../_lib/termo-rotas.js';
 import { SQL_TABELA_HISTORICO, JANELA_MS, diffLinha, mesclar, resumo } from '../../_lib/historico.js';
 import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
 
@@ -41,6 +43,7 @@ export async function onRequest(context) {
   await DB.prepare(SQL_TABELA_LIXEIRA).run();
   await DB.batch(SQL_TABELA_HISTORICO.map(q => DB.prepare(q)));
   await DB.prepare(SQL_ORCAMENTO).run();
+  await garantirTermos(DB);
   // Coluna de "não compareceu" (adicionada de forma segura; ignora se já existir)
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN faltou TEXT').run(); } catch (e) { /* coluna já existe */ }
   try { await DB.prepare('ALTER TABLE ordens ADD COLUMN motivo_rejeicao TEXT').run(); } catch (e) { /* coluna já existe */ }
@@ -90,6 +93,7 @@ export async function onRequest(context) {
         fornecedores: (forn.results || []),
         logs: (lgs.results || []),
         orcamentos: (orc.results || []),
+        termos: await listaTermos(DB, ord.results || []),
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
         app_versao: '2026-12-01.2',
         config,
@@ -131,6 +135,9 @@ export async function onRequest(context) {
       await anotar(DB, usuario, [{ tabela: 'ordens', registro_id: os.id, rotulo: rotulo('ordens', os), operacao: 'alterou', mudancas: [{ campo: 'orcamento', de: '', para: 'link do orçamento enviado ao cliente (' + t.total.toFixed(2).replace('.', ',') + ')' }] }]);
       return jsonResp({ ok: true, url: url.origin + '/orcamento/' + token, expira, total: t.total, telefone: c.telefone1 || '', nome: c.nome || '' });
     }
+
+    // Termo de serviço com fotos (functions/_lib/termo-rotas.js).
+    if (acao.startsWith('termo_')) return await rotaTermo({ acao, request, env, url, DB, usuario, perm, anotar, rotulo });
 
     // Lixeira: só o administrador vê e restaura.
     if (request.method === 'GET' && acao === 'lixeira') {

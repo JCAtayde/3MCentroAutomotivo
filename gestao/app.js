@@ -206,7 +206,7 @@ async function sincronizar(){
     state.mecanicos=data.mecanicos||[];
     state.caixa=data.caixa||[];
     state.pecas=data.pecas||[];
-    state.fornecedores=data.fornecedores||[]; state.logs=data.logs||[]; state.orcamentos=data.orcamentos||[];
+    state.fornecedores=data.fornecedores||[]; state.logs=data.logs||[]; state.orcamentos=data.orcamentos||[]; state.termos=data.termos||[];
     if(data.app_versao && data.app_versao>APP_VERSAO) mostrarUpdate();
     state.config={...CONFIG_PADRAO,...(data.config||{})};
     carregarPerfis();
@@ -347,6 +347,108 @@ function alertaRespostasOrcamento(){ if(!podeMandarOrcamento()) return '';
   return `<div class="alert-lib" style="border-color:var(--green)"><div class="al-head" style="color:var(--green)">📲 ${novas.length===1?'Resposta de orçamento pelo link':novas.length+' respostas de orçamento pelo link'}</div>`+
     novas.slice(0,6).map(x=>{ const o=getOS(x.ordem_id); const v=o?getVeiculo(o.veiculo_id):null; const ok=x.decisao==='aprovado';
       return `<div class="al-row" onclick='go("os","${x.ordem_id}")'><div><div class="t">${ok?'✅ Aprovou':'⚠️ Não aprovou'} · ${esc(v?nomeVeiculo(v):'OS')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${esc(x.nome||'')} · ${quandoBR(x.quando)} · ${moneyFmt(x.total)}${!ok&&x.motivo?' · '+esc(x.motivo):''}</div></div><span class="al-go">Ver ›</span></div>`; }).join('')+'</div>'; }
+/* ---- Termo de serviço: o cliente lê, aceita e manda 3 fotos (documento na mão, frente e verso) pelo link ----
+   O texto, o aceite e as fotos ficam no servidor (functions/_lib/termo.js). As fotos só o administrador abre. */
+function termosDaOS(oid){ return (state.termos||[]).filter(t=>t.ordem_id===oid).sort((a,b)=>(b.criado||0)-(a.criado||0)); }
+function termoPendente(t,agora){ return !t.aceito_em&&!t.cancelado&&!t.mudou&&(t.expira||0)>(agora||Date.now()); }
+function termoHtml(o,st){
+  if(!podeMandarOrcamento()) return '';
+  const ts=termosDaOS(o.id), aceitos=ts.filter(t=>t.aceito_em), ult=ts.find(t=>!t.cancelado&&!t.aceito_em), pend=ts.find(t=>termoPendente(t));
+  const aberta=['aguardando','andamento','liberado'].includes(st);
+  if(!aceitos.length&&!aberta) return '';
+  let h='';
+  aceitos.forEach(t=>{ const alerta=t.cpf_confere===0||t.mudou; const cor=alerta?'var(--amber)':'var(--green)';
+    h+=`<div class="note" style="white-space:normal;margin-top:8px;border-color:${cor}"><b style="color:${cor}">✅ Termo aceito pelo cliente</b>
+      <div class="s" style="margin-top:4px">${esc(t.nome||'')} · ${quandoBR(t.aceito_em)} · ${moneyFmt(t.total)}${t.tem_fotos?' · com fotos':' · fotos apagadas'}</div>
+      ${t.cpf_confere===0?'<div class="s" style="color:var(--amber);margin-top:4px">⚠️ O CPF digitado é diferente do cadastro. Confira quem aceitou.</div>':''}
+      ${t.mudou?'<div class="s" style="color:var(--amber);margin-top:4px">⚠️ O serviço mudou depois deste aceite. Se precisar, mande um novo termo.</div>':''}
+      <div class="form-actions" style="margin-top:6px"><button class="btn sm" onclick='abrirTermo("${t.id}")'>Ver comprovante</button>${!t.visto?`<button class="btn sm ghost" onclick='marcarTermoVisto("${o.id}")'>Ok, visto</button>`:''}</div></div>`; });
+  if(aberta){ let aviso='';
+    if(pend) aviso=`Termo enviado ${quandoBR(pend.criado)} · aguardando o cliente`;
+    else if(ult&&ult.mudou) aviso='O serviço mudou: o link enviado não vale mais';
+    else if(ult) aviso='O link enviado venceu';
+    h+=`<div class="form-actions" style="margin-top:8px;align-items:center"><button class="btn sm ${aceitos.length||pend?'ghost':''}" onclick='abrirEnvioTermo("${o.id}")'>📝 ${aceitos.length?'Mandar novo termo':pend?'Mandar o termo de novo':'Mandar termo para o cliente aceitar'}</button>
+      ${pend?`<button class="btn sm ghost" onclick='cancelarTermo("${pend.id}")'>Cancelar link</button>`:''}${aviso?`<span class="hint" style="margin:0">${aviso}</span>`:''}</div>`; }
+  return h; }
+async function termoPost(acao,corpo){ const r=await fetch(API+'/'+acao,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)}); const d=await r.json().catch(()=>({})); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status)); return d; }
+async function abrirEnvioTermo(oid){ const o=getOS(oid); if(!o) return;
+  openModal(`<h3>Mandar termo de serviço</h3>
+    <div class="note" style="white-space:normal">O cliente recebe um link, lê o termo, digita nome e CPF e tira 3 fotos: segurando o documento, frente e verso.</div>
+    <div class="field"><label>Prazo combinado (opcional)</label><input id="tm_prazo" maxlength="200" placeholder="Ex.: pronto na sexta, 05/12, à tarde"></div>
+    <div class="field"><label>Observações deste serviço (opcional)</label><textarea id="tm_obs" rows="3" maxlength="1500" placeholder="Ex.: cliente vai trazer a peça; carro com risco na porta"></textarea></div>
+    <div id="tm_previa"></div>
+    <div class="form-actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn ghost" onclick='previaTermo("${oid}")'>Ver como fica</button><button class="btn gold" id="tm_env" onclick='enviarTermo("${oid}")'>📲 Enviar pelo WhatsApp</button></div>`); }
+async function termoSincronizar(){ if(syncAgendado){ clearTimeout(syncTimer); await enviarMudancas(); } } // o servidor precisa da OS como está na tela
+async function previaTermo(oid){ const box=document.getElementById('tm_previa'); if(!box) return; box.innerHTML='<div class="note">Montando o texto…</div>';
+  try{ await termoSincronizar(); const d=await termoPost('termo_previa',{ordem_id:oid,prazo:val('tm_prazo'),obs:val('tm_obs')});
+    box.innerHTML=`<div class="note" style="white-space:pre-wrap;max-height:320px;overflow:auto">${esc(d.texto)}</div>`; }
+  catch(e){ box.innerHTML=''; avisar(e.message,{tipo:'erro',titulo:'Termo de serviço'}); } }
+async function enviarTermo(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
+  const bt=document.getElementById('tm_env'); if(bt) bt.disabled=true; const prazo=val('tm_prazo'), obs=val('tm_obs'); let d;
+  try{ await termoSincronizar(); d=await termoPost('termo_enviar',{ordem_id:oid,prazo,obs}); }
+  catch(e){ if(bt) bt.disabled=false; avisar(e.message,{tipo:'erro',titulo:'Não deu para gerar o termo'}); return; }
+  closeModal();
+  const emp=await carregarEmpresaCfg().catch(()=>null); const oficina=(emp&&(emp.fantasia||emp.razao))||'oficina';
+  const nome=String((c&&c.nome)||'').split(' ')[0]; const carro=v?nomeVeiculo(v):'seu carro';
+  const msg=`Olá${nome?' '+nome:''}! Aqui é da *${oficina}*. Segue o termo do serviço do ${carro}.\n\nLeia com calma e confirme por aqui: ${d.url}\n\nTenha um documento com foto em mãos (RG ou CNH). O link vale 7 dias. Qualquer dúvida é só responder esta mensagem.`;
+  const n=zapDoCliente(c);
+  logAcao('Mandou termo de serviço', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||'');
+  if(n) window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank');
+  pedirTexto(n?'O WhatsApp foi aberto com a mensagem. Este link aparece só agora; se precisar, copie.':'Cliente sem WhatsApp cadastrado. Copie o link e mande por outro meio. Ele aparece só agora.',{titulo:'Link do termo',valor:d.url,somenteLeitura:true});
+  sincronizar(); }
+async function cancelarTermo(id){ if(!await perguntar('O cliente não vai mais conseguir aceitar por este link. Cancelar?',{titulo:'Cancelar link do termo',sim:'Cancelar link',perigo:true})) return;
+  try{ await termoPost('termo_cancelar',{id}); (state.termos||[]).forEach(t=>{ if(t.id===id) t.cancelado=Date.now(); }); refreshAtual(); toast('Link cancelado'); }
+  catch(e){ avisar(e.message,{tipo:'erro',titulo:'Termo de serviço'}); sincronizar(); } }
+async function marcarTermoVisto(oid){ try{ await termoPost('termo_visto',{ordem_id:oid}); }catch(e){ avisar(e.message,{tipo:'erro'}); return; }
+  (state.termos||[]).forEach(t=>{ if(t.ordem_id===oid&&t.aceito_em) t.visto=Date.now(); }); refreshAtual(); }
+function alertaTermos(){ if(!podeMandarOrcamento()) return '';
+  const novos=(state.termos||[]).filter(t=>t.aceito_em&&!t.visto&&getOS(t.ordem_id)).sort((a,b)=>b.aceito_em-a.aceito_em);
+  const lim=Date.now()-5*365.25*864e5, velhos=ehAdmin()?(state.termos||[]).filter(t=>t.tem_fotos&&t.aceito_em&&t.aceito_em<lim):[];
+  if(!novos.length&&!velhos.length) return '';
+  return `<div class="alert-lib" style="border-color:var(--green)"><div class="al-head" style="color:var(--green)">📝 Termo de serviço</div>`+
+    novos.slice(0,6).map(t=>{ const o=getOS(t.ordem_id), v=o?getVeiculo(o.veiculo_id):null;
+      return `<div class="al-row" onclick='go("os","${t.ordem_id}")'><div><div class="t">✅ Aceitou · ${esc(v?nomeVeiculo(v):'OS')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${esc(t.nome||'')} · ${quandoBR(t.aceito_em)}${t.cpf_confere===0?' · ⚠️ CPF diferente do cadastro':''}</div></div><span class="al-go">Ver ›</span></div>`; }).join('')+
+    velhos.slice(0,6).map(t=>`<div class="al-row" onclick='abrirTermo("${t.id}")'><div><div class="t">🗓️ Fotos guardadas há mais de 5 anos</div><div class="s">${esc(t.nome||'')} · decida se apaga</div></div><span class="al-go">Ver ›</span></div>`).join('')+'</div>'; }
+let termoAberto=null;
+async function abrirTermo(id){ openModal('<div class="note">Abrindo o comprovante…</div>');
+  try{ const r=await fetch(API+'/termo_ver?id='+encodeURIComponent(id)); const d=await r.json(); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status)); termoAberto=d.termo; }
+  catch(e){ closeModal(); avisar(e.message,{tipo:'erro',titulo:'Termo de serviço'}); return; }
+  const t=termoAberto, nomes={selfie:'Segurando o documento',frente:'Frente',verso:'Verso'};
+  const fotos=t.fotos.length?(ehAdmin()?`<div style="display:flex;gap:8px;flex-wrap:wrap">${t.fotos.map(f=>`<div style="text-align:center"><img src="${termoFotoUrl(t.id,f.qual)}" alt="${nomes[f.qual]}" style="width:140px;height:140px;object-fit:contain;background:#000;border-radius:8px;cursor:pointer" onclick='window.open("${termoFotoUrl(t.id,f.qual)}","_blank")'><div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px">${nomes[f.qual]}</div></div>`).join('')}</div>`
+      :'<div class="hint">🔒 As 3 fotos estão guardadas. Só o administrador abre.</div>')
+    :`<div class="hint">${t.fotos_apagadas_em?'Fotos apagadas em '+quandoBR(t.fotos_apagadas_em)+' por '+esc(t.fotos_apagadas_por||'')+'.':'Sem fotos.'}</div>`;
+  openModal(`<h3>Comprovante do termo${t.codigo?' · OS '+esc(t.codigo):''}</h3>
+    <div class="panel"><div class="kv">${termoDados(t).map(([k,v])=>`<span class="k">${k}</span><span class="v" style="min-width:0;overflow-wrap:anywhere">${esc(v)}</span>`).join('')}</div></div>
+    <div class="section-label">Fotos</div>${fotos}
+    <div class="section-label">Texto que o cliente aceitou</div><div class="note" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(t.texto)}</div>
+    <div class="form-actions">${ehAdmin()&&t.fotos.length?`<button class="btn ghost" style="color:var(--red)" onclick='apagarFotosTermo("${t.id}")'>Excluir fotos</button>`:''}<button class="btn ghost" onclick="closeModal()">Fechar</button><button class="btn gold" onclick="imprimirTermo()">🖨️ Imprimir / PDF</button></div>`); }
+function termoFotoUrl(id,qual){ return location.origin+API+'/termo_foto?id='+encodeURIComponent(id)+'&qual='+qual; }
+function termoCpf(c){ const d=String(c||''); return d.length===11?d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9):d; }
+function termoDados(t){ return [['Aceito por',t.nome||''],['CPF',termoCpf(t.cpf)+(t.cpf_confere===1?' (igual ao cadastro)':t.cpf_confere===0?' (DIFERENTE do cadastro)':' (cadastro sem CPF para comparar)')],
+  ['Data e hora',new Date(t.aceito_em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (horário de Brasília)'],['Valor',moneyFmt(t.total)],['Internet (IP)',t.ip||'não informado'],['Aparelho',t.aparelho||''],
+  ['Link enviado por',(t.criado_por_nome||'')+' em '+quandoBR(t.criado)],['Código do texto',t.texto_hash],['Conferência',t.integro?'O texto é o mesmo que o cliente aceitou':'ATENÇÃO: o texto foi alterado depois do aceite']]; }
+function imprimirTermo(){ const t=termoAberto; if(!t) return; const w=window.open('','_blank'); if(!w){ toast('Permita pop-ups para imprimir'); return; }
+  const nomes={selfie:'Segurando o documento',frente:'Documento: frente',verso:'Documento: verso'};
+  const fotos=ehAdmin()&&t.fotos.length?`<h2>Fotos enviadas pelo cliente</h2><div style="display:flex;gap:12px;flex-wrap:wrap;page-break-inside:avoid">${t.fotos.map(f=>`<div><img src="${termoFotoUrl(t.id,f.qual)}" style="max-width:56mm;max-height:70mm;border:1px solid #ccc"><div class="muted">${nomes[f.qual]}</div></div>`).join('')}</div>
+    <h2>Código de cada foto (SHA-256)</h2>${t.fotos.map(f=>`<div class="kv" style="word-break:break-all"><b>${nomes[f.qual]}</b> ${esc(f.sha256)}</div>`).join('')}`:'';
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Termo ${esc(t.codigo||'')} ${esc(t.nome||'')}</title><style>${FICHA_CSS}</style></head><body>
+    <div style="white-space:pre-wrap">${esc(t.texto)}</div><h2>Registro do aceite</h2>${termoDados(t).map(([k,v])=>`<div class="kv" style="word-break:break-word"><b>${k}</b> ${esc(v)}</div>`).join('')}${fotos}</body></html>`); w.document.close();
+  w.onload=()=>{ w.focus(); w.print(); }; }
+async function apagarFotosTermo(id){
+  if(!await perguntar('As 3 fotos somem do sistema e não dá para recuperar por aqui. O termo, o nome, o CPF e a data continuam. As cópias que já estão no backup do computador precisam ser apagadas à parte.',{titulo:'Excluir as fotos?',sim:'Excluir fotos',perigo:true})) return;
+  try{ await termoPost('termo_apagar_fotos',{id}); (state.termos||[]).forEach(t=>{ if(t.id===id) t.tem_fotos=false; }); closeModal(); refreshAtual(); toast('Fotos excluídas'); }
+  catch(e){ avisar(e.message,{tipo:'erro',titulo:'Termo de serviço'}); } }
+let termoModeloPadrao='';
+async function abrirModeloTermo(){ if(!ehAdmin()) return; openModal('<div class="note">Carregando…</div>'); let d;
+  try{ const r=await fetch(API+'/termo_modelo'); d=await r.json(); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status)); }
+  catch(e){ closeModal(); avisar(e.message,{tipo:'erro'}); return; }
+  termoModeloPadrao=d.padrao;
+  openModal(`<h3>Texto do termo de serviço</h3>
+    <div class="note" style="white-space:normal">Os campos entre chaves são trocados pelos dados da OS: ${d.campos.map(k=>'<b>{'+k+'}</b>').join(' ')}. Mudar aqui vale só para os próximos termos. Peça a um advogado para revisar o texto.</div>
+    <div class="field"><textarea id="tm_modelo" rows="18">${esc(d.modelo)}</textarea></div>
+    <div class="form-actions"><button class="btn ghost" onclick="document.getElementById('tm_modelo').value=termoModeloPadrao">Voltar ao texto original</button><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn gold" onclick="salvarModeloTermo()">Salvar texto</button></div>`); }
+async function salvarModeloTermo(){ try{ await termoPost('termo_modelo',{modelo:val('tm_modelo')}); closeModal(); toast('Texto salvo'); logAcao('Alterou o texto do termo de serviço','',''); }
+  catch(e){ avisar(e.message,{tipo:'erro',titulo:'Texto do termo'}); } }
 async function avisarLiberado(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const n=zapDoCliente(c); if(!n){ toast('Cliente sem WhatsApp cadastrado'); return; } if(typeof logAcao==='function') logAcao('Avisou cliente — carro pronto', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||''); let msg=msgLiberado(o); const resta=restanteOS(o);
   if(resta>0.005){ const emp=await carregarEmpresaCfg().catch(()=>null); if(emp&&emp.chavePix){ try{ msg+='\n\nSe preferir, já pode pagar por Pix ('+moneyFmt(resta)+'). Copie o código abaixo e cole no app do seu banco, em Pix copia e cola:\n\n'+pixCodigo({chave:emp.chavePix, nome:emp.fantasia||emp.razao, cidade:emp.xMun, valor:resta, txid:o.codigo?'OS'+o.codigo:''}); }catch(e){} } }
   window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank'); }
@@ -607,7 +709,7 @@ function renderPainelTopo(){
   const podeFin=ehAdmin()||pode('valores');
   const recent=feitos.map(o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
     return `<div class="card srv" onclick='go("os","${o.id}")'><div class="row"><div><div class="t">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?` · ${esc(v.placa)}`:''}</div><div class="s">${esc((c&&c.nome)||'—')} · ${o.data?fmtBR(parseISO(o.data)):'—'}</div></div>${podeFin?`<span class="valor-tag" style="color:var(--green)">${moneyFmt(osTotal(o))}</span>`:''}</div></div>`; }).join('');
-  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaRespostasOrcamento()+alertaLib+painelDoDiaHtml()+`
+  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaRespostasOrcamento()+alertaTermos()+alertaLib+painelDoDiaHtml()+`
     <div class="painel-search" role="button" tabindex="0" onclick="abrirBusca()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBusca();}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <span>Buscar placa, nome, telefone, CPF ou nº da OS…</span></div>
@@ -1406,7 +1508,7 @@ function renderOsDet(id){
   // Cabeçalho comum
   let head=`<div class="det-head"><h2>OS · ${(st==='agendamento'||st==='faltou')?(o.agenda_data?fmtBR(parseISO(o.agenda_data)):'Agendamento'):fmtBR(parseISO(o.data))}</h2>
       <div class="acts">${st!=='executado'?`<button class="btn sm ghost" onclick='${(st==='agendamento'||st==='faltou')?`openAgendamento("${o.id}")`:`openOS("${o.id}")`}'>Editar</button>`:''}${(ehAdmin()||pode('auditoria'))?`<button class="btn sm ghost" onclick='abrirHistorico("ordens","${o.id}")'>🕘 Histórico</button>`:''}${pode('excluir')?`<button class="btn sm danger" onclick='delOS("${o.id}")'>Excluir</button>`:''}</div></div>
-    <div class="os-status-bar">${stBadge}<div class="acts">${acoesFase(o,st)}</div></div>${orcamentoLinkHtml(o,st)}
+    <div class="os-status-bar">${stBadge}<div class="acts">${acoesFase(o,st)}</div></div>${orcamentoLinkHtml(o,st)}${termoHtml(o,st)}
     <div class="panel" style="margin-top:8px"><div class="kv">
       <span class="k">Cliente</span><span class="v link" onclick='go("cliente","${c?.id}")'>${esc(c?.nome||'—')}</span>
       <span class="k">Veículo</span><span class="v link" onclick='go("veiculo","${v?.id}")'>${esc(v?nomeVeiculo(v):'—')} · ${esc(v?.placa||'')}</span>
@@ -2846,6 +2948,7 @@ function renderMais(){
     h+=`<div class="lbl-sec-mais">Sistema</div>`;
     if(ehAdmin()||pode('auditoria')) h+=item('🕵️','Registro de auditoria','Quem fez o quê e quando (exclusões etc.)',`goTab("auditoria")`);
     if(ehAdmin()) h+=item('🗑️','Lixeira','Recuperar o que foi excluído',`goTab("lixeira")`);
+    if(ehAdmin()) h+=item('📝','Texto do termo de serviço','Modelo que o cliente lê e aceita pelo link',`abrirModeloTermo()`);
     if(ehAdmin()||pode('importar')) h+=item('📥','Importar clientes','Trazer base antiga (planilha)',`abrirImportarClientes()`);
     if(ehAdmin()||telaLiberada('config')) h+=item('⚙️','Configurações','Mensagens, textos e backup',`goTab("config")`);
   }
@@ -4532,7 +4635,7 @@ function histLinha(h,comTipo){ const op=HIST_OP[h.operacao]||['•',h.operacao];
   const det=(h.mudancas||[]).map(m=>'<div class="s" style="margin-top:2px">'+esc(histTextoMud(m))+'</div>').join('');
   return `<div class="row" style="display:block${cor?';border-left:3px solid '+cor:''}"><div class="main"><div class="t">${op[0]} ${op[1]}${comTipo?(' '+esc((h.tipo||'').toLowerCase())+(h.rotulo?': '+esc(h.rotulo):'')):''}</div>
     <div class="s">👤 ${esc(h.quem_nome||'—')} · ${histQuando(h.quando)}${per}</div>${det}</div></div>`; }
-function histTextoMud(m){ const nome=(HIST_CAMPOS[m.campo]||m.campo); if(m.campo==='motivo') return m.para||''; if(m.campo==='orcamento') return 'Orçamento: '+(m.para||'');
+function histTextoMud(m){ const nome=(HIST_CAMPOS[m.campo]||m.campo); if(m.campo==='motivo') return m.para||''; if(m.campo==='orcamento') return 'Orçamento: '+(m.para||''); if(/^termo(#|$)/.test(m.campo)) return 'Termo de serviço: '+(m.para||'');
   if('mantido' in m) return nome+': ficou '+histVal(m.campo,histCurto(m.mantido))+'; a versão gravada depois ('+histVal(m.campo,histCurto(m.descartado))+') não entrou';
   if(m.lista){ const p=[]; if(m.lista.add.length) p.push('+ '+m.lista.add.join(', ')); if(m.lista.rem.length) p.push('− '+m.lista.rem.join(', '));
     m.lista.alt.forEach(a=>p.push(a.nome+' ('+Object.entries(a.campos).map(([k,v])=>(HIST_CAMPOS[k]||k)+' '+histVal(k,v[0])+' → '+histVal(k,v[1])).join('; ')+')')); return nome+': '+p.join(' · '); }

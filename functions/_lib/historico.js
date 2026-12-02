@@ -25,7 +25,7 @@ export const NOMES_CAMPOS = {
   valor: 'Valor', custo: 'Custo', qtde: 'Qtd', nome: 'Nome', desc: 'Descrição', taxa: 'Taxa', liquido: 'Líquido', forma: 'Forma',
   descricao: 'Descrição', vencimento: 'Vencimento', pagamento: 'Pagamento', telefone1: 'Telefone', telefone2: 'Telefone 2', cpf: 'CPF/CNPJ',
   placa: 'Placa', modelo: 'Modelo', km_atual: 'KM atual', salario: 'Salário', percentual: 'Comissão %', folha_mensal: 'Folha do mês',
-  motivo_rejeicao: 'Motivo da recusa', faltou: 'Não compareceu', terc: 'Terceirizado', prestador: 'Prestador', mecanico: 'Mecânico',
+  termo: 'Termo de serviço', motivo_rejeicao: 'Motivo da recusa', faltou: 'Não compareceu', terc: 'Terceirizado', prestador: 'Prestador', mecanico: 'Mecânico',
 };
 const nomeCampo = (c) => NOMES_CAMPOS[c] || c;
 
@@ -106,6 +106,7 @@ export function resumo(mudancas) {
   return (mudancas || []).map(m => {
     if (m.campo === 'motivo') return m.para || '';
     if (m.campo === 'orcamento') return 'Orçamento: ' + (m.para || '');
+    if (/^termo(#|$)/.test(m.campo)) return 'Termo de serviço: ' + (m.para || '');
     if ('mantido' in m) return nomeCampo(m.campo) + ': ficou ' + (curto(m.mantido, 80) || 'vazio') + '; a versão gravada depois (' + (curto(m.descartado, 80) || 'vazio') + ') não entrou';
     if (m.lista) {
       const p = [];

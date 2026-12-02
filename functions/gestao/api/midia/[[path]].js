@@ -23,6 +23,9 @@ export async function onRequest(context) {
   // params.path é um array com os segmentos após /gestao/api/midia/
   const seg = Array.isArray(params.path) ? params.path : (params.path ? [params.path] : []);
   const key = seg.join('/');
+  // Só fotos e vídeos das OS passam por aqui. As fotos dos termos (termo/...) têm documento do cliente: só o
+  // administrador abre, por outra rota (functions/_lib/termo-rotas.js).
+  if (request.method !== 'POST' && !/^os\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(key)) return json({ error: 'não encontrado' }, 404);
 
   try {
     // POST /gestao/api/midia  -> envia arquivo (body = bytes), retorna { key }

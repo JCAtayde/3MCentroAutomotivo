@@ -98,7 +98,7 @@ export function filtrarEstado(dados, perm, usuarioId) {
     mecanicos: (dados.mecanicos || []).map(m => so(m, COLUNAS_MECANICO.mecanicos)),
     usuarios: (dados.usuarios || []).filter(u => u.id === usuarioId).map(u => so(u, COLUNAS_MECANICO.usuarios)),
     pecas: (dados.pecas || []).map(p => so(p, COLUNAS_MECANICO.pecas)),
-    caixa: [], fornecedores: [],
+    caixa: [], fornecedores: [], termos: [],
     logs: (dados.logs || []).filter(l => l.quem === usuarioId),
     orcamentos: (dados.orcamentos || []).filter(x => ordens.some(o => o.id === x.ordem_id)),
     config,

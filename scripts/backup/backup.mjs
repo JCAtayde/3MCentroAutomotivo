@@ -8,6 +8,7 @@
 //   pasta padrão  C:\SITES\Dados oficina\Backup do sistema   (troque com a variável BACKUP_DIR)
 //   banco\AAAA-MM-DD_HHMM.sql   cópia completa do banco (dá para recriar o banco inteiro com ela)
 //   fotos\os\...                fotos e vídeos das OS; só baixa o que ainda não tem (incremental)
+//   fotos\termo\...             fotos dos termos de serviço (documento do cliente: cuidado com quem abre esta pasta)
 //   backup.log                  uma linha por backup, com o resultado
 // Guarda todas as cópias do banco dos últimos 60 dias e, das mais antigas, a primeira de cada mês.
 // Sai com código 1 se algo falhar (o aviso de pré-publicação usa isso para não publicar sem backup).
@@ -82,7 +83,7 @@ async function copiarBanco() {
 
 /** 2. Fotos e vídeos das OS: as chaves estão dentro do banco ("os/xxxx.ext"); baixa só as novas. */
 async function copiarFotos(sql) {
-  const chaves = [...new Set(sql.match(/\bos\/[a-z0-9]+\.[a-z0-9]{2,5}\b/gi) || [])];
+  const chaves = [...new Set([...(sql.match(/\bos\/[a-z0-9]+\.[a-z0-9]{2,5}\b/gi) || []), ...(sql.match(/\btermo\/[0-9a-f]{36}\/(?:selfie|frente|verso)\.jpg\b/g) || [])])];
   let novas = 0;
   const erros = [];
   for (const chave of chaves) {
