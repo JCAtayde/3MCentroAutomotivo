@@ -64,6 +64,7 @@
 
 import { EMPRESA_PADRAO, COD_UF, carregarEmpresa, salvarEmpresa, emitenteNFe } from '../../../_lib/empresa.js';
 import { permissoesDoUsuario } from '../../../_lib/permissoes.js';
+import { umaVez, coluna } from '../../../_lib/esquema.js';
 import { garantirTabelaNfse, configNfse, salvarConfigNfse, emitirNfse, cancelarNfse, danfseHtml, linksNfse } from '../../../_lib/nfse.js';
 
 // Regra da SEFAZ: sem documentos novos (137) ou já no fim da fila, esperar 1 hora
@@ -108,12 +109,12 @@ async function garantirTabelas(DB) {
   // Dados fiscais da peça (vêm das notas de compra). Ficam fora do SCHEMA da API
   // principal de propósito: o navegador nunca sobrescreve estas colunas.
   for (const col of ['ncm TEXT', 'cest TEXT', 'ean TEXT', 'unidade TEXT', 'custo REAL', 'origem TEXT', 'codigo_forn TEXT', 'fornecedor_id TEXT', 'codigo TEXT']) {
-    try { await DB.prepare(`ALTER TABLE pecas ADD COLUMN ${col}`).run(); } catch (e) { /* coluna já existe */ }
+    await coluna(DB, 'pecas', col);
   }
   for (const col of ['historico INTEGER', 'comprovante TEXT', 'obs TEXT', 'rateio_un INTEGER', 'conferida INTEGER', 'conferida_por TEXT']) {
-    try { await DB.prepare(`ALTER TABLE nfe_entrada ADD COLUMN ${col}`).run(); } catch (e) { /* coluna já existe */ }
+    await coluna(DB, 'nfe_entrada', col);
   }
-  try { await DB.prepare('ALTER TABLE dfe_controle ADD COLUMN estoque_desde INTEGER').run(); } catch (e) { /* coluna já existe */ }
+  await coluna(DB, 'dfe_controle', 'estoque_desde INTEGER');
   await DB.prepare(`CREATE TABLE IF NOT EXISTS nfe_destinos (id TEXT PRIMARY KEY, item_id TEXT, chave TEXT, ordem_id TEXT, os_item_id TEXT,
     qtde REAL, quem TEXT, criado INTEGER)`).run();
 
@@ -130,13 +131,13 @@ async function garantirTabelas(DB) {
 
   // Custo real do item: preço + rateio de frete, seguro, outras despesas, IPI e ST − desconto.
   for (const col of ['v_frete REAL', 'v_seg REAL', 'v_desc REAL', 'v_outro REAL', 'v_ipi REAL', 'v_st REAL', 'custo_unit REAL']) {
-    try { await DB.prepare(`ALTER TABLE nfe_entrada_itens ADD COLUMN ${col}`).run(); } catch (e) { /* coluna já existe */ }
+    await coluna(DB, 'nfe_entrada_itens', col);
   }
   await recalcularCustos(DB);
   for (const col of ['icms_cst TEXT', 'pis_cst TEXT']) {
-    try { await DB.prepare(`ALTER TABLE nfe_entrada_itens ADD COLUMN ${col}`).run(); } catch (e) { /* coluna já existe */ }
+    await coluna(DB, 'nfe_entrada_itens', col);
   }
-  try { await DB.prepare('ALTER TABLE pecas ADD COLUMN regra_fiscal TEXT').run(); } catch (e) { /* coluna já existe */ }
+  await coluna(DB, 'pecas', 'regra_fiscal TEXT');
   await recalcularFiscal(DB);
   await garantirTabelasEmissao(DB);
   await ligarDevolucoesFornecedor(DB);
@@ -830,7 +831,7 @@ async function garantirTabelasEmissao(DB) {
     DB.prepare('CREATE INDEX IF NOT EXISTS idx_nfe_dev_item ON nfe_devolucao_itens (item_id)'),
   ]);
   for (const col of ['tipo TEXT', 'ref_chave TEXT']) {
-    try { await DB.prepare(`ALTER TABLE nfe_saida ADD COLUMN ${col}`).run(); } catch (e) { /* coluna já existe */ }
+    await coluna(DB, 'nfe_saida', col);
   }
 }
 
@@ -848,7 +849,7 @@ const SQL_DEVOLVIDO = `((SELECT COALESCE(SUM(v.qtde),0) FROM nfe_devolucao_itens
 async function ligarDevolucoesFornecedor(DB) {
   await DB.prepare('CREATE TABLE IF NOT EXISTS nfe_devolucao_forn (id TEXT PRIMARY KEY, ret_chave TEXT, item_id TEXT, chave TEXT, qtde REAL, criado INTEGER)').run();
   for (const col of ['devolucao_forn INTEGER', 'ref_chave TEXT']) {
-    try { await DB.prepare(`ALTER TABLE nfe_entrada ADD COLUMN ${col}`).run(); } catch (e) { /* coluna já existe */ }
+    await coluna(DB, 'nfe_entrada', col);
   }
   const pend = await DB.prepare("SELECT chave, cnpj_emit, dh_emi, xml FROM nfe_entrada WHERE tp_nf='0' AND status='completa' AND xml IS NOT NULL AND devolucao_forn IS NULL LIMIT 10").all();
   for (const n of pend.results || []) {
@@ -1253,7 +1254,9 @@ export async function onRequest(context) {
   const acao = url.pathname.split('/').filter(Boolean)[3] || ''; // ['gestao','api','fiscal','<acao>']
 
   try {
-    await garantirTabelas(DB);
+    // O aviso do Painel roda a cada minuto em cada aparelho: só confere a estrutura uma vez. As outras rotas
+    // continuam refazendo os cálculos das notas novas.
+    if (acao === 'alertas') await umaVez('fiscal', () => garantirTabelas(DB)); else await garantirTabelas(DB);
     // Notas, compras e custos: o mecânico não acessa (a tela dele também não mostra). A busca automática segue.
     const perm = await permissoesDoUsuario(DB, context.data.usuario);
     if (perm.semDados) return jsonResp({ error: 'Sem permissão para a parte fiscal.' }, 403);

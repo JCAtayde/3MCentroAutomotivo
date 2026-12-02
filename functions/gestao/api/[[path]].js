@@ -11,6 +11,7 @@ import { mesclarLinha, precisaMesclar } from '../../_lib/mesclar.js';
 import { SQL_TABELA as SQL_ORCAMENTO, DIAS_VALIDADE, novoToken, faltasAprovacao } from '../../_lib/orcamento-link.js';
 import { totaisOS, impressaoOrcamento } from '../../_lib/contas-os.js';
 import { garantirTermos } from '../../_lib/termo.js';
+import { umaVez, coluna } from '../../_lib/esquema.js';
 import { rotaTermo, listaTermos } from '../../_lib/termo-rotas.js';
 import { SQL_TABELA_HISTORICO, JANELA_MS, diffLinha, mesclar, resumo } from '../../_lib/historico.js';
 import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conferirConfig } from '../../_lib/permissoes.js';
@@ -39,23 +40,25 @@ export async function onRequest(context) {
   const { request, env } = context;
   const DB = env.DB;
   if (!DB) return jsonResp({ error: 'Banco D1 não conectado (binding DB ausente).' }, 500);
+  await umaVez('gestao', async () => {
   await DB.prepare('CREATE TABLE IF NOT EXISTS logs (id TEXT PRIMARY KEY, quando INTEGER, quem TEXT, quem_nome TEXT, acao TEXT, alvo TEXT, detalhe TEXT)').run();
   await DB.prepare(SQL_TABELA_LIXEIRA).run();
   await DB.batch(SQL_TABELA_HISTORICO.map(q => DB.prepare(q)));
   await DB.prepare(SQL_ORCAMENTO).run();
   await garantirTermos(DB);
   // Coluna de "não compareceu" (adicionada de forma segura; ignora se já existir)
-  try { await DB.prepare('ALTER TABLE ordens ADD COLUMN faltou TEXT').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE ordens ADD COLUMN motivo_rejeicao TEXT').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE ordens ADD COLUMN fechado_em TEXT').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE mecanicos ADD COLUMN assiduidade REAL').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE mecanicos ADD COLUMN folha_mensal TEXT').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE clientes ADD COLUMN reativado_em INTEGER').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE ordens ADD COLUMN revisao_de TEXT').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE ordens ADD COLUMN revisada_para TEXT').run(); } catch (e) { /* coluna já existe */ }
-  try { await DB.prepare('ALTER TABLE caixa ADD COLUMN competencia TEXT').run(); } catch (e) { /* coluna já existe */ }
+  await coluna(DB, 'ordens', 'faltou TEXT');
+  await coluna(DB, 'ordens', 'motivo_rejeicao TEXT');
+  await coluna(DB, 'ordens', 'fechado_em TEXT');
+  await coluna(DB, 'mecanicos', 'assiduidade REAL');
+  await coluna(DB, 'mecanicos', 'folha_mensal TEXT');
+  await coluna(DB, 'clientes', 'reativado_em INTEGER');
+  await coluna(DB, 'ordens', 'revisao_de TEXT');
+  await coluna(DB, 'ordens', 'revisada_para TEXT');
+  await coluna(DB, 'caixa', 'competencia TEXT');
   // Versão de cada linha, aumentada pelo servidor a cada gravação (para juntar o que dois aparelhos mudaram).
-  for (const t of TABELAS_COM_VERSAO) { try { await DB.prepare(`ALTER TABLE ${t} ADD COLUMN versao INTEGER`).run(); } catch (e) { /* coluna já existe */ } }
+  for (const t of TABELAS_COM_VERSAO) { await coluna(DB, t, 'versao INTEGER'); }
+  });
 
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean); // ['gestao','api','<acao>']

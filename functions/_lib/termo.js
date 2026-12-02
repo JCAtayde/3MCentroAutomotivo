@@ -7,6 +7,7 @@
  * Este arquivo não exporta onRequest, então não vira rota.
  */
 import { totaisOS } from './contas-os.js';
+import { umaVez } from './esquema.js';
 
 export const SQL_TERMOS = [
   `CREATE TABLE IF NOT EXISTS termos_servico (
@@ -144,4 +145,4 @@ export async function carregarModelo(DB) {
   const r = await DB.prepare("SELECT valor FROM termo_config WHERE chave='modelo'").first();
   return (r && r.valor) || MODELO_PADRAO;
 }
-export async function garantirTermos(DB) { await DB.batch(SQL_TERMOS.map(q => DB.prepare(q))); }
+export async function garantirTermos(DB) { await umaVez('termos', () => DB.batch(SQL_TERMOS.map(q => DB.prepare(q)))); }

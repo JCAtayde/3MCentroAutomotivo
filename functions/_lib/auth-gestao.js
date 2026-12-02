@@ -13,6 +13,8 @@
  * Este arquivo não exporta onRequest, então não vira rota.
  */
 
+import { umaVez, coluna } from './esquema.js';
+
 const DIAS_SESSAO = 30;
 const LIMITE_FALHAS = 8;            // por login e por IP…
 const JANELA_FALHAS = 15 * 60 * 1000; // …em 15 minutos
@@ -44,14 +46,15 @@ async function hmac(msg, segredoHex) {
 }
 
 export async function garantirTabelasAuth(DB) {
+  await umaVez('auth', async () => {
   await DB.batch([
     DB.prepare('CREATE TABLE IF NOT EXISTS auth_gestao (chave TEXT PRIMARY KEY, valor TEXT)'),
     DB.prepare('CREATE TABLE IF NOT EXISTS auth_tentativas (chave TEXT PRIMARY KEY, falhas INTEGER, desde INTEGER)'),
   ]);
   // Marca de senha que não passaria na regra de hoje (functions/_lib/senha.js); o administrador vê.
-  if (!colunaSenhaFraca) { try { await DB.prepare('ALTER TABLE usuarios ADD COLUMN senha_fraca INTEGER').run(); } catch (e) { /* já existe */ } colunaSenhaFraca = true; }
+  await coluna(DB, 'usuarios', 'senha_fraca INTEGER');
+  });
 }
-let colunaSenhaFraca = false;
 
 async function segredo(DB) {
   const r = await DB.prepare("SELECT valor FROM auth_gestao WHERE chave='sessao'").first();
