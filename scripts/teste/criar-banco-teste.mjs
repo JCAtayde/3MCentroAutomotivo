@@ -86,6 +86,23 @@ ordens.filter((o) => o.status === 'executado').forEach((o, i) => linhas.push(ins
 linhas.push(ins('caixa', { id: 'cx9', tipo: 'saida', data: iso(diasAtras(5)), valor: 350, forma: 'pix', taxa: 0, liquido: 350, descricao: 'Aluguel (teste)', categoria: 'aluguel', conta: 'banco', vencimento: iso(diasAtras(5)), pagamento: iso(diasAtras(5)), parcelas: 1, criado: diasAtras(5), atualizado: agora }));
 linhas.push(ins('caixa', { id: 'cx10', tipo: 'saida', data: iso(diasAtras(-10)), valor: 890, forma: 'boleto', taxa: 0, liquido: 890, descricao: 'Fornecedor de peças (teste)', categoria: 'fornecedor', conta: 'banco', vencimento: iso(diasAtras(-10)), pagamento: '', parcelas: 1, criado: agora, atualizado: agora }));
 
+// Notas de compra inventadas, para testar as contas a pagar pela nota
+linhas.push(ins('fornecedores', { id: 'f1', nome: 'Distribuidora Fictícia', cnpj: '11.111.111/0001-11', criado: agora, atualizado: agora }));
+const nota = (n, dias, valor, cobr, pag, extra = {}) => { const { fin = '1', ...colunas } = extra; linhas.push(ins('nfe_entrada', { chave: String(n).padStart(44, '9'), status: 'completa', numero: String(n), serie: '1', cnpj_emit: '11111111000111', nome_emit: 'Distribuidora Fictícia', fornecedor_id: 'f1',
+  dh_emi: iso(diasAtras(dias)) + 'T10:00:00-03:00', valor, tp_nf: '1', historico: 0, rateio_un: 1, criado: agora, atualizado: agora,
+  xml: `<nfeProc><NFe><infNFe><ide><finNFe>${fin}</finNFe></ide>${cobr ? '<cobr>' + cobr + '</cobr>' : ''}<pag>${pag}</pag></infNFe></NFe></nfeProc>`, ...colunas })); };
+const dup = (i, dias, v) => `<dup><nDup>00${i}</nDup><dVenc>${iso(diasAtras(-dias))}</dVenc><vDup>${v.toFixed(2)}</vDup></dup>`;
+const tp = (c) => `<detPag><tPag>${c}</tPag><vPag>1</vPag></detPag>`;
+nota(9001, 0, 1292.19, [258.43, 258.43, 258.43, 258.43, 258.47].map((v, i) => dup(i + 1, 30 + 15 * i, v)).join(''), tp('15')); // 5 parcelas
+nota(9002, 0, 195, '', tp('17'));                       // Pix
+nota(9003, 0, 300, dup(1, 30, 250), tp('15'));          // parcelas não somam o total
+nota(9004, 0, 350, dup(1, 10, 350), tp('15'));          // parecida com uma saída lançada à mão
+nota(9005, 0, 80, '', tp('91'));                        // pagamento a combinar (sem data)
+nota(9006, 0, 99, '', tp('90'), { fin: '4', tp_nf: '0', devolucao_forn: 1 }); // devolução: não gera conta
+nota(9007, 0, 120, dup(1, 20, 120), tp('15'), { status: 'cancelada' });
+nota(9008, 45, 410, dup(1, -15, 410), tp('15'));        // antiga
+linhas.push(ins('caixa', { id: 'cx11', tipo: 'saida', data: iso(diasAtras(0)), valor: 350, forma: 'pix', taxa: 0, liquido: 350, descricao: 'peça lançada à mão', categoria: 'fornecedor', conta: 'banco', vencimento: '', pagamento: '', nota: '', parcelas: 1, criado: agora, atualizado: agora }));
+
 // ---------- grava ----------
 fs.rmSync(ESTADO, { recursive: true, force: true });
 const arqDados = path.join(ESTADO, 'dados-ficticios.sql');

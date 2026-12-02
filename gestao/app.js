@@ -709,7 +709,7 @@ function renderPainelTopo(){
   const podeFin=ehAdmin()||pode('valores');
   const recent=feitos.map(o=>{ const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
     return `<div class="card srv" onclick='go("os","${o.id}")'><div class="row"><div><div class="t">${esc(v?nomeVeiculo(v):'Veículo')}${v&&v.placa?` · ${esc(v.placa)}`:''}</div><div class="s">${esc((c&&c.nome)||'—')} · ${o.data?fmtBR(parseISO(o.data)):'—'}</div></div>${podeFin?`<span class="valor-tag" style="color:var(--green)">${moneyFmt(osTotal(o))}</span>`:''}</div></div>`; }).join('');
-  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaRespostasOrcamento()+alertaTermos()+alertaLib+painelDoDiaHtml()+`
+  box.innerHTML=alertaCertificadoHtml()+alertaComprasHtml()+alertaContasNota()+alertaRespostasOrcamento()+alertaTermos()+alertaLib+painelDoDiaHtml()+`
     <div class="painel-search" role="button" tabindex="0" onclick="abrirBusca()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBusca();}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <span>Buscar placa, nome, telefone, CPF ou nº da OS…</span></div>
@@ -3487,7 +3487,7 @@ Chave: ${esc(n.chave)}${n.manifesto_msg?('\nCiência: '+esc(n.manifesto_msg)):''
       :'<div class="note" style="margin-top:10px">Os itens aparecem quando a SEFAZ liberar o XML completo (alguns minutos depois da ciência). Toque em “Buscar na SEFAZ” mais tarde.</div>'}
     ${(n.devolucoes_forn||[]).length?`<div class="note" style="margin-top:8px;white-space:normal">↩ O fornecedor já emitiu nota de devolução de peças desta compra: ${n.devolucoes_forn.map(d=>`<a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${d.chave}")'>NF ${esc(d.numero||'')}</a>`).join(', ')}. Essas peças já saíram do saldo.</div>`:''}
     ${nfeDevolucoesHtml(n)}
-    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${n.status==='completa'&&pode('editar')&&n.itens.some(i=>i.saldo>0)?`<button class="btn gold" onclick='abrirDevolucao("${chave}")'>↩ Devolver itens</button>`:''}${n.status==='completa'?`<a class="btn" href="${API_FISCAL}/xml?chave=${n.chave}">Baixar XML</a>`:''}${manual&&pode('editar')&&!n.itens.some(i=>(i.destinos||[]).length)?`<button class="btn" style="color:var(--red)" onclick='excluirEntradaManual("${chave}")'>Excluir</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`);
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${n.status==='completa'&&pode('editar')&&n.itens.some(i=>i.saldo>0)?`<button class="btn gold" onclick='abrirDevolucao("${chave}")'>↩ Devolver itens</button>`:''}${n.status==='completa'&&!retForn&&podeContaNota()?`<button class="btn" onclick='abrirContaNotaDaCompra("${chave}")'>💸 Conta a pagar</button>`:''}${n.status==='completa'?`<a class="btn" href="${API_FISCAL}/xml?chave=${n.chave}">Baixar XML</a>`:''}${manual&&pode('editar')&&!n.itens.some(i=>(i.destinos||[]).length)?`<button class="btn" style="color:var(--red)" onclick='excluirEntradaManual("${chave}")'>Excluir</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`);
 }
 /* Devolução ao fornecedor: NF-e de devolução (finalidade 4) de parte dos itens de uma nota de compra. */
 function nfeDevolucoesHtml(n){
@@ -4694,12 +4694,77 @@ function restaurarLixeira(grupo){ const itens=(lixeiraItens||[]).filter(i=>i.gru
       await sincronizar(); await renderLixeira(true);
       toast(d.restaurados+' registro(s) restaurado(s) ✓'+(d.ja_existiam?' · '+d.ja_existiam+' já existiam':'')); }
     catch(e){ toast('Não foi possível restaurar: '+e.message); } }, 'Restaurar', 'green'); }
+/* ---- Contas a pagar pela nota de compra: o sistema monta a conta, a pessoa confere (pode mudar valor, data e parcelas) e dá o ok.
+   Antes do ok nada entra em Contas a Pagar. Regras e gravação em functions/_lib/contas-nota.js. ---- */
+let contasNota=null, contasNotaErro='', contasNotaVer='', cnParc=[], cnItem=null, contasNotaEm=0;
+function podeContaNota(){ return ehAdmin()||(!ehMecRestrito()&&pode('valores')&&(pode('financeiro')||pode('boletos'))); }
+async function carregarContasNota(){ const r=await fetch(API_FISCAL+'/contas_notas'); const d=await r.json().catch(()=>({})); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status));
+  contasNota=d.itens||[]; contasNotaErro=''; contasNotaEm=Date.now(); }
+function contasNotaAtualizar(){ return carregarContasNota().catch(e=>{ contasNotaErro=e.message; }).then(()=>{ if(document.querySelector('[data-screen="contas_pagar"].active')) renderContasPagar(); }); }
+let contasNotaBuscando=false;
+function cnTotal(l){ return Math.round(l.reduce((s,p)=>s+(Number(p.valor)||0),0)*100)/100; }
+function cnLinha(i){ const ps=i.parcelas||[]; const aviso=(i.parecidas||[]).length?'<span style="color:var(--amber)">⚠️ parece já lançada</span>':i.difere?'<span style="color:var(--amber)">⚠️ parcelas não somam o total</span>':ps.some(p=>!p.venc)?'<span style="color:var(--amber)">falta a data</span>':'';
+  return `<div class="row click" onclick='abrirContaNota("${i.chave}")'><div class="main"><div class="t">${esc(i.nome||'Fornecedor')}</div>
+    <div class="s">NF ${esc(i.numero||'')} · ${nfeFmtData(i.dh_emi)} · ${ps.length===1?'1 parcela':ps.length+' parcelas'}${i.formas&&i.formas.length?' · '+esc(i.formas.join(', ')):''}</div>${aviso?`<div class="s">${aviso}</div>`:''}</div><span class="valor-tag" style="margin-left:auto">${moneyFmt(i.valor)}</span>${chev()}</div>`; }
+function contasNotaHtml(){ if(!podeContaNota()) return '';
+  if((!contasNota||Date.now()-contasNotaEm>120000)&&!contasNotaBuscando&&!contasNotaErro){ contasNotaBuscando=true; contasNotaAtualizar().then(()=>{ contasNotaBuscando=false; }); }
+  if(contasNotaErro) return `<div class="note" style="white-space:normal">Não consegui ler as notas: ${esc(contasNotaErro)} <a href="#" style="color:var(--gold)" onclick="event.preventDefault(); contasNotaErro=''; renderContasPagar()">Tentar de novo</a></div>`;
+  if(!contasNota) return '<div class="note">Procurando notas para conferir…</div>';
+  const novas=contasNota.filter(i=>i.situacao==='conferir'&&!i.antiga), antigas=contasNota.filter(i=>i.situacao==='conferir'&&i.antiga), feitas=contasNota.filter(i=>['lancada','ligada','dispensada'].includes(i.situacao)), canc=contasNota.filter(i=>i.alerta_cancelada);
+  const aba=(k,t,n)=>n?`<button class="${contasNotaVer===k?'on':''}" onclick="contasNotaVer=contasNotaVer==='${k}'?'':'${k}'; renderContasPagar()">${t} (${n})</button>`:'';
+  const lista=contasNotaVer==='antigas'?antigas.map(cnLinha).join(''):contasNotaVer==='feitas'?feitas.map(i=>`<div class="row click" onclick='abrirContaNota("${i.chave}")'><div class="main"><div class="t">${esc(i.nome||'')}</div><div class="s">NF ${esc(i.numero||'')} · ${{lancada:'✅ em Contas a Pagar',ligada:'🔗 já estava lançada',dispensada:'🚫 não lançar: '+esc(i.motivo||'')}[i.situacao]}${i.quem?' · '+esc(i.quem.split(' ')[0]):''}</div></div><span class="valor-tag" style="margin-left:auto">${moneyFmt(i.valor_lancado!=null?i.valor_lancado:i.valor)}</span>${chev()}</div>`).join(''):'';
+  return `${canc.map(i=>`<div class="note" style="white-space:normal;border-color:var(--red);margin-bottom:8px">⚠️ A NF ${esc(i.numero||'')} de ${esc(i.nome||'')} foi <b>cancelada pelo fornecedor</b>, mas a conta continua em aberto. Confira antes de pagar.</div>`).join('')}
+    <div class="section-label">🧾 Notas para conferir${novas.length?' ('+novas.length+')':''}</div>
+    ${novas.length?`<div class="hint" style="margin:0 2px 8px">Só entram em Contas a Pagar depois do ok.</div><div class="rows">${novas.map(cnLinha).join('')}</div>`:'<div class="hint" style="margin:0 2px 8px">Nenhuma nota nova para conferir. ✅</div>'}
+    ${antigas.length||feitas.length?`<div class="seg-chips" style="margin:10px 0">${aba('antigas','Notas antigas',antigas.length)}${aba('feitas','Já conferidas',feitas.length)}</div>${lista?`<div class="rows">${lista}</div>`:''}`:''}`; }
+function alertaContasNota(){ const n=(alertaCompras&&alertaCompras.contas)||0; if(!n||!podeContaNota()) return '';
+  return `<div class="alert-lib" style="border-color:var(--gold)"><div class="al-row" onclick='goTab("contas_pagar")'><div><div class="t" style="color:var(--gold)">🧾 ${n===1?'1 nota esperando':n+' notas esperando'} o ok para entrar em Contas a Pagar</div></div><span class="al-go">Conferir ›</span></div></div>`; }
+async function abrirContaNotaDaCompra(chave){ try{ await carregarContasNota(); abrirContaNota(chave); }catch(e){ avisar(e.message,{tipo:'erro'}); } }
+function abrirContaNota(chave){ const i=(contasNota||[]).find(x=>x.chave===chave); if(!i){ avisar('Esta nota não gera conta a pagar (devolução, cancelada ou ainda incompleta).'); return; }
+  cnItem=i;
+  if(['lancada','ligada','dispensada'].includes(i.situacao)){
+    openModal(`<h3>${esc(i.nome||'')} · NF ${esc(i.numero||'')}</h3><div class="note" style="white-space:normal">${{lancada:'✅ Já está em Contas a Pagar',ligada:'🔗 Ligada a uma saída que já estava lançada',dispensada:'🚫 Marcada para não lançar: '+esc(i.motivo||'')}[i.situacao]}.<br>Valor da nota: ${moneyFmt(i.valor)}${i.valor_lancado!=null?' · lançado: '+moneyFmt(i.valor_lancado):''}<br>Conferida por ${esc(i.quem||'')} em ${quandoBR(i.quando)}.</div>
+      <div class="form-actions">${i.situacao!=='lancada'?`<button class="btn ghost" onclick="cnReabrir()">Conferir de novo</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`); return; }
+  cnParc=(i.parcelas||[]).map(p=>({valor:p.valor,venc:p.venc}));
+  const par=i.parecidas||[];
+  openModal(`<h3>Conferir conta · NF ${esc(i.numero||'')}</h3><p class="sub">${esc(i.nome||'')} · emitida em ${nfeFmtData(i.dh_emi)} · ${moneyFmt(i.valor)}</p>
+    <div class="note" style="white-space:normal">${i.da_nota?'As parcelas abaixo vieram da nota.':'A nota não traz parcelas, então montei uma conta só.'}${i.formas&&i.formas.length?' Forma na nota: <b>'+esc(i.formas.join(', '))+'</b>.':''} Confira com o boleto e mude o que precisar.</div>
+    ${i.situacao==='sem_cobranca'?'<div class="note" style="white-space:normal;border-color:var(--amber);margin-top:8px">⚠️ A nota diz que não há pagamento. Só lance se tiver certeza.</div>':''}
+    ${i.difere?`<div class="note" style="white-space:normal;border-color:var(--amber);margin-top:8px">⚠️ As parcelas da nota somam ${moneyFmt(i.soma)}, mas o total é ${moneyFmt(i.valor)}.</div>`:''}
+    ${i.conta_excluida?'<div class="note" style="white-space:normal;margin-top:8px">A conta desta nota já tinha sido lançada e foi excluída.</div>':''}
+    ${par.length?`<div class="note" style="white-space:normal;border-color:var(--amber);margin-top:8px">⚠️ <b>Parece que já foi lançada</b> (${esc(par[0].por)}). Se for, marque e toque em “É esta”:
+      ${par.map(c=>`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" style="width:18px;height:18px;flex:none;margin:0" data-cnp="${c.id}" ${par.length===1||c.por!=='mesmo valor e data próxima'?'checked':''}><span>${fmtBR(parseISO(c.data))} · ${moneyFmt(c.valor)} · ${esc(c.descricao||'')}${c.nota?' · NF '+esc(c.nota):''}${c.vencimento?' · vence '+fmtBR(parseISO(c.vencimento)):''}</span></label>`).join('')}
+      <button class="btn sm" style="margin-top:8px" onclick="cnLigar()">🔗 É esta, não lançar de novo</button></div>`:''}
+    <div id="cnBox"></div>
+    <div class="form-actions"><button class="btn gold" id="cnOk" onclick="cnLancar()">✅ Ok, mandar para Contas a Pagar</button><button class="btn ghost" onclick="cnDispensar()">Não lançar</button><button class="btn ghost" onclick="descartarModal()">Voltar</button></div>`);
+  cnDesenhar(); }
+function cnDesenhar(){ const b=document.getElementById('cnBox'); if(!b) return;
+  b.innerHTML=`<div class="lbl-perfil" style="margin:12px 2px 6px">Parcelas</div>`+cnParc.map((p,i)=>`<div class="cp-parc"><span class="pr-n">${i+1}ª</span><input class="pr-val" aria-label="Valor da ${i+1}ª parcela" inputmode="decimal" value="${p.valor?Number(p.valor).toFixed(2).replace('.',','):''}" oninput="cnParc[${i}].valor=moneyParse(this.value); cnSoma()" placeholder="0,00"><input class="pr-date" aria-label="Vencimento da ${i+1}ª parcela" type="date" value="${p.venc||''}" onchange="cnParc[${i}].venc=this.value">${cnParc.length>1?`<button type="button" class="btn sm ghost" aria-label="Tirar a ${i+1}ª parcela" onclick="cnParc.splice(${i},1); cnDesenhar()">✕</button>`:''}</div>`).join('')
+    +`${cnParc.length<24?'<button type="button" class="btn sm ghost" onclick="cnMais()">+ Parcela</button>':''}<div class="hint" id="cnSoma" style="margin-top:8px"></div>`; cnSoma(); }
+function cnMais(){ const u=cnParc[cnParc.length-1]; cnParc.push({valor:0,venc:u&&u.venc?addDiasISO(u.venc,30):''}); cnDesenhar(); }
+function cnSoma(){ const e=document.getElementById('cnSoma'); if(!e||!cnItem) return; const t=cnTotal(cnParc), dif=Math.round((t-Number(cnItem.valor))*100)/100;
+  e.innerHTML=`Soma: <b style="color:${Math.abs(dif)<0.005?'var(--green)':'var(--amber)'}">${moneyFmt(t)}</b> · nota: ${moneyFmt(cnItem.valor)}${Math.abs(dif)>=0.005?` · diferença de <b>${moneyFmt(Math.abs(dif))}</b> ${dif>0?'a mais':'a menos'}`:''}`; }
+async function cnEnviar(corpo,msg){ const b=document.getElementById('cnOk'); if(b) b.disabled=true;
+  try{ await fiscalPost('contas_nota',{chave:cnItem.chave,...corpo}); }
+  catch(e){ if(b) b.disabled=false; avisar(e.message,{tipo:'erro',titulo:'Contas a Pagar'}); contasNotaAtualizar(); return false; }
+  closeModal(); toast(msg); await sincronizar(); await contasNotaAtualizar(); atualizarAlertaCompras(); return true; }
+async function cnLancar(){ const i=cnItem;
+  for(let k=0;k<cnParc.length;k++){ if(!(cnParc[k].valor>0)){ toast('Confira o valor da '+(k+1)+'ª parcela'); return; } if(!cnParc[k].venc){ toast('Informe o vencimento da '+(k+1)+'ª parcela'); return; } }
+  const t=cnTotal(cnParc), dif=Math.abs(t-Number(i.valor))>=0.005;
+  if((i.parecidas||[]).length&&!await perguntar('Achei uma saída parecida com esta nota. Se lançar, a mesma compra pode entrar duas vezes.\n\nLançar mesmo assim?',{titulo:'Pode ser repetida',sim:'Lançar assim mesmo'})) return;
+  if(dif&&!await perguntar('Na nota: '+moneyFmt(i.valor)+'\nVocê vai lançar: '+moneyFmt(t)+'\n\nEstá certo?',{titulo:'Valor diferente da nota',sim:'Está certo'})) return;
+  await cnEnviar({acao:'lancar',parcelas:cnParc.map(p=>({valor:p.valor,venc:p.venc}))},cnParc.length===1?'Conta lançada ✓':cnParc.length+' parcelas lançadas ✓'); }
+async function cnLigar(){ const ids=[...document.querySelectorAll('[data-cnp]:checked')].map(e=>e.dataset.cnp); if(!ids.length){ toast('Marque a saída que é desta nota'); return; }
+  await cnEnviar({acao:'ligar',caixa_ids:ids},'Nota ligada à saída ✓'); }
+async function cnDispensar(){ const m=await pedirTexto('Por que esta nota não vai para Contas a Pagar?',{titulo:'Não lançar',ok:'Não lançar'}); if(m==null) return; if(String(m).trim().length<3){ toast('Escreva o motivo'); return; }
+  await cnEnviar({acao:'dispensar',motivo:m},'Nota marcada para não lançar'); }
+async function cnReabrir(){ await cnEnviar({acao:'reabrir'},'Nota voltou para conferir'); }
 function renderContasPagar(){ const box=document.getElementById('contasPagarBox'); if(!box) return;
   if(!ehGestor()&&!pode('valores')){ box.innerHTML='<div class="note empty-note">Sem permissão.</div>'; return; }
   const grupos=contasPagarGrupos(); const total=grupos.reduce((s,g)=>s+g.total,0); const hoje0=toISO(hoje());
   const cards=grupos.map(g=>{ const atrasado=g.prox&&g.prox<hoje0;
     return `<div class="card click" onclick='openPagarNota("${g.key}")'><div class="row"><div><div class="t">${g.nota?('NF '+esc(g.nota)):'📄 Boleto'}${g.fornecedor_id?(' · 🏭 '+esc(fornecedorNome(g.fornecedor_id))):(g.desc?(' · '+esc(g.desc)):'')}</div><div class="s">${g.list.length} parcela(s) · próx. ${g.prox?fmtBR(parseISO(g.prox)):'—'}${atrasado?' <b style="color:var(--red)">⚠ vencido</b>':''}</div></div><span class="valor-tag" style="color:var(--red)">${moneyFmt(g.total)}</span></div></div>`; }).join('');
-  box.innerHTML=`<div class="section-label"><span>Em aberto</span><button class="btn sm gold" onclick="openContaPagar()">+ Nova conta</button></div>
+  box.innerHTML=contasNotaHtml()+`<div class="section-label"><span>Em aberto</span><button class="btn sm gold" onclick="openContaPagar()">+ Nova conta</button></div>
     ${grupos.length?`<div class="rel-kpi"><div class="rk"><div class="rl">Total a pagar</div><div class="rv" style="color:var(--red)">${moneyFmt(total)}</div></div><div class="rk"><div class="rl">Notas / boletos</div><div class="rv">${grupos.length}</div></div></div>${cards}`:emptyState('Nada a pagar','Toque em "+ Nova conta" para cadastrar um boleto.')}`;
 }
 let cpParc=[];

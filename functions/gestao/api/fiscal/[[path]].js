@@ -23,6 +23,10 @@
  *   POST entrada_manual     { fornecedor_id?, fornecedor_nome, cnpj?, data, obs?, comprovante?, itens:[{peca_id?, descricao, qtde, custo, ncm?, unidade?}] }
  *   POST excluir_manual     { chave } (só sem destinos)
  *
+ * Contas a pagar pela nota (functions/_lib/contas-nota.js): nada entra sem o ok de alguém.
+ *   GET  contas_notas        notas para conferir (parcelas lidas do XML) e as já conferidas
+ *   POST contas_nota         { chave, acao: 'lancar'|'ligar'|'dispensar'|'reabrir', parcelas?, caixa_ids?, motivo? }
+ *
  * Regra fiscal de venda das peças (ver "Regra fiscal de venda das peças" abaixo):
  *   GET  regras             regra sugerida/ajustada/aprovada por peça, com o motivo e os avisos
  *   POST regra              { peca_id, acao: 'aprovar'|'ajustar'|'limpar', base?, regra?, obs, quem }
@@ -65,6 +69,7 @@
 import { EMPRESA_PADRAO, COD_UF, carregarEmpresa, salvarEmpresa, emitenteNFe } from '../../../_lib/empresa.js';
 import { permissoesDoUsuario } from '../../../_lib/permissoes.js';
 import { umaVez, coluna } from '../../../_lib/esquema.js';
+import { listarContasNota, decidirContaNota, contarParaConferir, podeContaNota } from '../../../_lib/contas-nota.js';
 import { garantirTabelaNfse, configNfse, salvarConfigNfse, emitirNfse, cancelarNfse, danfseHtml, linksNfse } from '../../../_lib/nfse.js';
 
 // Regra da SEFAZ: sem documentos novos (137) ou já no fim da fila, esperar 1 hora
@@ -1335,7 +1340,17 @@ export async function onRequest(context) {
       // Vencimento do certificado enviado pela tela (aviso no Painel).
       const cert = await DB.prepare("SELECT valor FROM fiscal_config WHERE chave='certificado_info'").first();
       let certVence = null; try { certVence = cert ? JSON.parse(cert.valor).validoAte : null; } catch (e) { /* ignora */ }
-      return jsonResp({ novas: n ? n.n : 0, lista: lista.results || [], auto: ultimaAuto, certificadoVence: certVence });
+      return jsonResp({ novas: n ? n.n : 0, lista: lista.results || [], auto: ultimaAuto, certificadoVence: certVence,
+        contas: podeContaNota(perm) ? await contarParaConferir(DB) : 0 });
+    }
+    // Contas a pagar pela nota: montar (sem gravar) e o ok da pessoa.
+    if (acao === 'contas_notas' || acao === 'contas_nota') {
+      if (!podeContaNota(perm)) return jsonResp({ error: 'Sem permissão para contas a pagar.' }, 403);
+      if (request.method === 'GET' && acao === 'contas_notas') return jsonResp(await listarContasNota(DB));
+      if (request.method === 'POST' && acao === 'contas_nota') {
+        const { status, ...r } = await decidirContaNota(DB, context.data.usuario, await request.json().catch(() => ({})));
+        return jsonResp(r, status || 200);
+      }
     }
     if (request.method === 'GET' && acao === 'regras') return jsonResp({ pecas: await regrasPorPeca(DB) });
     if (request.method === 'GET' && acao === 'regra_ncm') {
