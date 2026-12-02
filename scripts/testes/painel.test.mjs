@@ -63,3 +63,10 @@ test('Painel do dia: o mecânico só conta as OS dele', () => {
   const r = montar(true).resumoDoDia('2026-12-01');
   assert.equal(r.naOficina, 2); assert.equal(r.aguardando, 1); assert.equal(r.andamento, 1); assert.equal(r.liberados, 0);
 });
+
+test('Executados: a data que vale é a do fechamento (OS de lojista não some no meio da lista)', async () => {
+  const { carregar } = await import('./carregar-gestao.mjs'); const g = carregar(['dataListaExecutado']);
+  const l = [{ id: 'a', data: '2026-11-20', fechado_em: '2026-11-20' }, { id: 'urban', data: '2026-11-03', fechado_em: '2026-11-25' }, { id: 'velha', data: '2026-10-01' }];
+  const ord = [...l].sort((x, y) => g.dataListaExecutado(y).localeCompare(g.dataListaExecutado(x))).map(x => x.id);
+  if (ord.join() !== 'urban,a,velha') throw new Error(ord.join());
+});

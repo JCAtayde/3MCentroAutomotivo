@@ -1384,6 +1384,8 @@ function osDoMecanico(o,mid){ return o.mecanico_id===mid || (o.maodeobra||[]).so
 function ehMecRestrito(){ if(ehAdmin()||ehGestor()) return false; return ehMecanico() || !!souMecanico(); }
 /* Filtra uma lista de OS para mostrar só as do mecânico logado. Se for restrito mas sem vínculo, devolve vazio. */
 function soDoMec(lista){ if(!ehMecRestrito()) return lista; const mm=souMecanico(); return mm ? lista.filter(o=>osDoMecanico(o,mm)) : []; }
+// Executados: ordem e data pelo fechamento. Pela entrada, a OS de lojista (que guarda a data de entrada) sumia no meio da lista.
+function dataListaExecutado(o){ return String(o.fechado_em||o.data||''); }
 function renderOrdens(){
   const box=document.getElementById('listaOrdens');
   const q=((document.getElementById('buscaOS')||{}).value||'').trim().toLowerCase();
@@ -1399,12 +1401,12 @@ function renderOrdens(){
     segBox.innerHTML=abas.map(([k,r,n])=>`<button class="${k===osFiltroStatus?'on':''}" onclick="setOsFiltro('${k}')">${r}${n?` <span class="seg-n">${n}</span>`:''}</button>`).join(''); }
   if(osFiltroStatus==='faltou'){ return renderReativacao(base, q); }
   const topo = (osFiltroStatus==='agendamento' && !mecR) ? faltasTopoBtn(base) : '';
-  let lista=base.filter(o=>osStatus(o)===osFiltroStatus).sort((a,b)=>{ if(osFiltroStatus==='agendamento'){ return (a.agenda_data||a.data||'').localeCompare(b.agenda_data||b.data||''); } return (b.data||'').localeCompare(a.data||''); });
+  let lista=base.filter(o=>osStatus(o)===osFiltroStatus).sort((a,b)=>{ if(osFiltroStatus==='agendamento'){ return (a.agenda_data||a.data||'').localeCompare(b.agenda_data||b.data||''); } const dt=o=>osFiltroStatus==='executado'?dataListaExecutado(o):(o.data||''); return dt(b).localeCompare(dt(a)); });
   if(q){ lista=lista.filter(o=>{ const v=getVeiculo(o.veiculo_id); if(!v) return false; const c=getCliente(v.cliente_id);
     return ((c&&c.nome||'').toLowerCase().includes(q)) || ((v.placa||'').toLowerCase().includes(q)) || ((v.modelo||'').toLowerCase().includes(q)); }); }
   if(!lista.length){ box.innerHTML=topo+emptyState(q?'Nada encontrado':'Nada nesta fase', q?'Tente outro nome ou placa.':(osFiltroStatus==='aguardando'?(mecR?'':'Toque em “Nova OS”.'):'')); return; }
   box.innerHTML=topo+lista.map(o=>{ const v=getVeiculo(o.veiculo_id); if(!v) return ''; const c=getCliente(v.cliente_id);
-    const quando = osFiltroStatus==='agendamento' && o.agenda_data ? (fmtBR(parseISO(o.agenda_data))+(o.agenda_hora?(' '+o.agenda_hora):'')) : fmtBR(parseISO(o.data));
+    const quando = osFiltroStatus==='agendamento' && o.agenda_data ? (fmtBR(parseISO(o.agenda_data))+(o.agenda_hora?(' '+o.agenda_hora):'')) : osFiltroStatus==='executado'&&dataListaExecutado(o) ? 'fechada em '+fmtBR(parseISO(dataListaExecutado(o))) : fmtBR(parseISO(o.data));
     const dir = osFiltroStatus==='agendamento' ? (o.reclamacao?esc(o.reclamacao.slice(0,40)):'agendado') : `${(o.itens||[]).length} item(ns)`;
     const nomeMec = mecanicoOSNome(o);
     const cab = `<div class="main"><div class="t">${esc(c?.nome||'—')} <span class="plate">${esc(v.placa||'—')}</span>${nomeMec?` <span class="mec-chip">🔧 ${esc(nomeMec)}</span>`:''}</div><div class="s">${quando} · ${esc(nomeVeiculo(v))} · ${dir}</div></div>`;
