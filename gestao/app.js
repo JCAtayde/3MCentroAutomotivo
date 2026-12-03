@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-03.3';
+const APP_VERSAO='2026-12-03.4';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -1311,12 +1311,18 @@ function secaoPagamentosFicha(o){
     ${totalTaxa>0?`<div class="kv"><b>Desconto de cartão (taxas):</b> ${moneyFmt(totalTaxa)}</div><div class="kv"><b>Líquido recebido:</b> ${moneyFmt(pago-totalTaxa)}</div>`:''}
     ${rest>0?`<div class="kv"><b>Restante:</b> ${moneyFmt(rest)}</div>`:''}`;
 }
+// Espaço para assinar a OS impressa: cliente e empresa, lado a lado, sem quebrar entre duas folhas.
+function assinaturasOS(c){
+  const campo=(titulo,nome)=>`<div style="flex:1;min-width:0;text-align:center"><div style="border-top:1px solid #111;padding-top:6px"><b>${titulo}</b></div><div style="overflow-wrap:anywhere">${esc(nome)}</div><div style="margin-top:12px">Data: ____ / ____ / ________</div></div>`;
+  return `<div class="assinaturas" style="display:flex;gap:40px;margin-top:70px;break-inside:avoid;page-break-inside:avoid">${campo('Assinatura do cliente',(c&&(c.razao||c.nome))||'')}${campo('Assinatura da empresa','3M Centro Automotivo')}</div>`;
+}
 function fichaHTML(vid,tipo,osId){
   const v=getVeiculo(vid); const c=getCliente(v.cliente_id);
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${FICHA_TITULOS[tipo]||'Ficha'} ${esc(v.placa||'')}</title><style>${FICHA_CSS}</style></head><body>
     <div class="top"><div><h1>${FICHA_TITULOS[tipo]||'Ficha'}</h1><div class="muted">3M Centro Automotivo · Gerada em ${fmtBR(hoje())}</div></div><div class="logo">3M</div></div>
     ${cabecalhoFichaHTML(v,c)}
     ${secaoFichaHTML(vid,tipo,osId)}
+    ${tipo==='os'?assinaturasOS(c):''}
     <div class="foot">3M Centro Automotivo · Documento gerado em ${fmtBR(hoje())} · Obrigado pela preferência!</div>
     </body></html>`;
 }
