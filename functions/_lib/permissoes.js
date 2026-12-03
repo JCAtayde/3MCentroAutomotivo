@@ -16,7 +16,7 @@
 // Mesmas listas e perfis padrão de gestao/index.html (FLAGS_TELAS, FLAGS_ACOES, FLAGS_MIDIA, PERFIS_PADRAO).
 // scripts/testes/permissoes.test.mjs falha se os dois lados ficarem diferentes.
 export const TODAS_FLAGS = ['painel', 'ordens', 'clientes', 'veiculos', 'financeiro', 'saldos', 'fornecedores', 'boletos', 'regras', 'config', 'acessos', 'folha', 'auditoria',
-  'editar', 'excluir', 'valores', 'liberar', 'receber', 'relatorios', 'ver_comissao', 'reabrir', 'importar',
+  'editar', 'excluir', 'valores', 'liberar', 'receber', 'relatorios', 'ver_comissao', 'reabrir', 'importar', 'melhorar_ia',
   'midia_entrada', 'midia_problemas', 'modo_mec'];
 const flagsAll = (v) => Object.fromEntries(TODAS_FLAGS.map(k => [k, v]));
 export const PERFIS_PADRAO = [

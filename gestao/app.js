@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-03.2';
+const APP_VERSAO='2026-12-03.3';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -1611,6 +1611,7 @@ function blocoDiagnostico(o){
   return `<div class="section-label">🔧 O que o mecânico encontrou</div>
     <textarea id="diagBox" class="diag-area" rows="3" placeholder="Descreva os defeitos/problemas encontrados no carro…" oninput='autoDiag("${o.id}",this.value)'>${esc(o.obs_mecanico||'')}</textarea>
     <div class="hint" id="diagStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita.</div>
+    ${botaoIA(o.id,'obs_mecanico','diagBox')}
     <div class="section-label" style="margin-top:14px">🧰 Peças necessárias para o serviço (anotação do mecânico)</div>
     ${lista}
     ${podeEd?`<div class="peca-inline" style="margin-top:8px"><div class="grid2">
@@ -1624,6 +1625,7 @@ function blocoObsLiberado(o){
   return `<div class="section-label">🔧 Observação do mecânico (sai na OS impressa)</div>
     <textarea id="obsMecBox" class="diag-area" rows="3" oninput='autoObsOS("${o.id}","obs_mecanico",this.value,"obsMecStatus")'>${esc(o.obs_mecanico||'')}</textarea>
     <div class="hint" id="obsMecStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita. A mudança fica no Histórico.</div>
+    ${botaoIA(o.id,'obs_mecanico','obsMecBox')}
     <div class="section-label" style="margin-top:14px">🔒 Observação interna (não sai na impressão)</div>
     <textarea id="obsAdmBox" class="diag-area" rows="2" placeholder="Anotações só da equipe" oninput='autoObsOS("${o.id}","obs_admin",this.value,"obsAdmStatus")'>${esc(o.obs_admin||'')}</textarea>
     <div class="hint" id="obsAdmStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita.</div>`;
@@ -1634,13 +1636,65 @@ function blocoObsGeral(o){
   if(!ed) return t.trim()?`<div class="note-label">Observação geral</div><div class="note">${esc(t)}</div>`:'';
   return `<div class="section-label" style="margin-top:14px">📝 Observação geral (sai na OS impressa)</div>
     <textarea id="obsGeralBox" class="diag-area" rows="3" placeholder="Compromisso do cliente, ciência de algo do carro…" oninput='autoObsOS("${o.id}","obs_geral",this.value,"obsGeralStatus")'>${esc(t)}</textarea>
-    <div class="hint" id="obsGeralStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita. O cliente lê este texto.</div>`;
+    <div class="hint" id="obsGeralStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita. O cliente lê este texto.</div>
+    ${botaoIA(o.id,'obs_geral','obsGeralBox')}`;
 }
 let obsTimer=null; const obsPendentes=new Set();
 function autoObsOS(oid,campo,valor,statusId){ const o=getOS(oid); if(!o) return; o[campo]=valor; o.atualizado=Date.now();
   obsPendentes.add(statusId); const st=document.getElementById(statusId); if(st) st.textContent='Salvando…';
   if(obsTimer) clearTimeout(obsTimer);
   obsTimer=setTimeout(function(){ cacheSave(); enviarMudancas(); obsPendentes.forEach(x=>{ const s=document.getElementById(x); if(s) s.textContent='Salvo ✓'; }); obsPendentes.clear(); }, 800); }
+// Melhorar com IA: só a administração. A IA sugere; o texto da OS só muda quando alguém aprova.
+function podeMelhorarIA(){ return !ehMecRestrito()&&(ehAdmin()||(pode('editar')&&pode('melhorar_ia'))); }
+function botaoIA(oid,campo,boxId){ return podeMelhorarIA()?`<button type="button" class="btn sm ghost" style="margin-top:8px" onclick='melhorarIA(this,"${oid}","${campo}","${boxId}")'>✨ Melhorar com IA</button>`:''; }
+let revisaoIA=null;
+async function melhorarIA(btn,oid,campo,boxId){
+  const original=val(boxId).trim(); if(original.length<5){ toast('Escreva a observação antes de melhorar.'); return; }
+  const rotulo=btn.textContent; btn.disabled=true; btn.textContent='✨ Escrevendo…';
+  let d;
+  try{ const r=await fetch(API+'/melhorar_texto',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({campo,texto:original})}); d=await r.json().catch(()=>({})); if(!r.ok||d.error) throw new Error(d.error||'Não consegui falar com a IA. Tente de novo.'); }
+  catch(e){ toast(e instanceof TypeError?'Sem internet para usar a IA. Seu texto continua como estava.':e.message); return; }
+  finally{ btn.disabled=false; btn.textContent=rotulo; }
+  // Não abre por cima de outro cadastro nem fora da OS em que o botão foi clicado.
+  const ov=document.getElementById('overlay');
+  if(modalMinimizado||(ov&&ov.classList.contains('open'))||!document.getElementById(boxId)||!(getOS(oid))){ toast('A sugestão ficou pronta, mas você já saiu da OS. Clique de novo quando voltar.'); return; }
+  revisaoIA={oid,campo,original,partes:d.partes};
+  const linha=(p,k)=>`<div class="ia-par"><div class="ia-cel"><span class="ia-cab">Original</span>${esc(p.original)}</div>${p.sugestao&&p.sugestao!==p.original
+    ?`<label class="ia-cel ia-sug"><input type="checkbox" data-ia="${k}" onchange="usarTrechoIA(${k},this)"><span><span class="ia-cab">IA · marque para usar</span>${esc(p.sugestao)}${p.conferir.length?`<span class="ia-av">⚠️ Confira: ${esc(p.conferir.join(', '))}</span>`:''}</span></label>`
+    :'<div class="ia-cel ia-nada">Sem mudança</div>'}</div>`;
+  openModal(`<div class="ia-revisao"><h3>✨ Revisar texto da IA</h3>
+    <p class="sub">${campo==='obs_mecanico'?'Observação do mecânico':'Observação geral'}. Marque só os trechos que quer usar. A OS só muda se você aprovar.</p>
+    <div class="ia-acoes"><button type="button" class="btn sm ghost" onclick="usarTodosIA(true)">Usar todos</button><button type="button" class="btn sm ghost" onclick="usarTodosIA(false)">Voltar ao original</button></div>
+    ${d.partes.map(linha).join('')}
+    <div class="field" style="margin-top:14px"><label>Como vai ficar na OS (pode editar)</label><textarea id="iaTexto" rows="5">${esc(original)}</textarea></div>
+    <div class="hint" style="margin:6px 0 0">A IA pode errar. Confira peças, serviços e números.</div>
+    <div class="form-actions"><button class="btn green" onclick="aprovarIA()">✓ Aprovar e salvar</button><button class="btn ghost" onclick="descartarIA()">Descartar</button></div></div>`);
+}
+// Troca um trecho no texto final; devolve null se ele foi mudado à mão. Procura a partir da posição dos anteriores.
+function trocarTrechoIA(texto,partes,usadas,k,usar){
+  const atual=x=>usadas.has(x)?partes[x].sugestao:partes[x].original; let pos=0;
+  for(let x=0;x<k;x++){ const a=texto.indexOf(atual(x),pos); if(a>=0) pos=a+atual(x).length; }
+  const de=atual(k), para=usar?partes[k].sugestao:partes[k].original, a=texto.indexOf(de,pos);
+  return a<0?null:texto.slice(0,a)+para+texto.slice(a+de.length);
+}
+function usarTrechoIA(k,cx){ const r=revisaoIA, box=document.getElementById('iaTexto'); if(!r||!box) return;
+  r.usadas=r.usadas||new Set(); const t=trocarTrechoIA(box.value,r.partes,r.usadas,k,cx.checked);
+  if(t===null){ cx.checked=!cx.checked; toast('Você mudou esse trecho à mão. Ajuste direto no texto de baixo.'); return; }
+  box.value=t; if(cx.checked) r.usadas.add(k); else r.usadas.delete(k); }
+function usarTodosIA(sim){ const r=revisaoIA; if(!r) return;
+  if(!sim){ r.usadas=new Set(); document.getElementById('iaTexto').value=r.original; document.querySelectorAll('[data-ia]').forEach(x=>{ x.checked=false; }); return; }
+  document.querySelectorAll('[data-ia]').forEach(x=>{ if(!x.checked){ x.checked=true; usarTrechoIA(+x.dataset.ia,x); } }); }
+function descartarIA(){ revisaoIA=null; closeModal(); toast('Sugestão descartada. O original foi mantido.'); }
+async function aprovarIA(){
+  const r=revisaoIA; if(!r||!podeMelhorarIA()) return; const o=getOS(r.oid); if(!o) return;
+  const t=val('iaTexto').trim(); if(!t){ toast('O texto está vazio.'); return; }
+  if(t===r.original){ toast('Nada foi mudado. Marque um trecho ou edite o texto.'); return; }
+  if(String(o[r.campo]||'').trim()!==r.original&&!await perguntar('O texto da OS mudou enquanto você revisava. Trocar pelo texto aprovado?',{titulo:'Texto mudou',sim:'Trocar'})) return;
+  const oAtual=getOS(r.oid); if(!oAtual||revisaoIA!==r) return; // a sincronização pode ter recarregado a OS
+  logAcao('Aprovou texto da IA',(r.campo==='obs_mecanico'?'Observação do mecânico':'Observação geral')+' · '+nomeOSLog(oAtual),'Texto original: '+r.original);
+  oAtual[r.campo]=t; oAtual.atualizado=Date.now(); revisaoIA=null; closeModal(); salvar(); refreshAtual(); toast('Texto aprovado e salvo ✓');
+}
+function nomeOSLog(o){ const v=getVeiculo(o.veiculo_id); return 'OS '+(o.numero||o.id)+(v&&v.placa?' · '+v.placa:''); }
 function salvarDiagnostico(oid){ const o=getOS(oid); if(!o) return; o.obs_mecanico=val('diagBox'); o.atualizado=Date.now(); salvar(); toast('Diagnóstico salvo ✓'); }
 let diagTimer=null;
 function autoDiag(oid,valor){ const o=getOS(oid); if(!o) return; o.obs_mecanico=valor; o.atualizado=Date.now();
@@ -3032,7 +3086,7 @@ function competenciaAtualIni(){ const d=hoje(); return toISO(new Date(d.getFullY
 /* ---- Permissões ---- */
 /* ===== PERFIS DE ACESSO (flexível) ===== */
 const FLAGS_TELAS=[['painel','Painel'],['ordens','Ordens de serviço'],['clientes','Clientes'],['veiculos','Veículos'],['financeiro','Financeiro'],['saldos','Saldos (caixa e banco)'],['fornecedores','Fornecedores'],['boletos','Boletos a receber'],['regras','Tabela de Revisões'],['config','Configurações'],['acessos','Gerenciar acessos'],['folha','Folha de pagamento'],['auditoria','Registro de auditoria']];
-const FLAGS_ACOES=[['editar','Cadastrar / editar'],['excluir','Excluir registros'],['valores','Ver valores (R$)'],['liberar','Liberar carro'],['receber','Receber / finalizar OS'],['relatorios','Ver relatório de comissões'],['ver_comissao','Mecânico vê a própria mão de obra/comissão (R$)'],['reabrir','Reabrir / mudar status de OS'],['importar','Importar clientes']];
+const FLAGS_ACOES=[['editar','Cadastrar / editar'],['excluir','Excluir registros'],['valores','Ver valores (R$)'],['liberar','Liberar carro'],['receber','Receber / finalizar OS'],['relatorios','Ver relatório de comissões'],['ver_comissao','Mecânico vê a própria mão de obra/comissão (R$)'],['reabrir','Reabrir / mudar status de OS'],['importar','Importar clientes'],['melhorar_ia','Melhorar observações com IA']];
 const FLAGS_MIDIA=[['midia_entrada','Fotos/vídeos da entrada'],['midia_problemas','Fotos/vídeos dos problemas']];
 const TODAS_FLAGS=[...FLAGS_TELAS,...FLAGS_ACOES,...FLAGS_MIDIA,['modo_mec','Modo mecânico (vê só as OS dele)']].map(x=>x[0]);
 function flagsAll(v){ const o={}; TODAS_FLAGS.forEach(k=>o[k]=v); return o; }

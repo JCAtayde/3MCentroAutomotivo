@@ -563,3 +563,12 @@
   .det-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px}
   .det-head h2{font-family:var(--disp); font-size:var(--fs-3xl); margin:0; font-weight:700; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
   .link{color:var(--gold); cursor:pointer; font-weight:600} .link:hover{text-decoration:underline}
+  /* Melhorar com IA: original e sugestão lado a lado */
+  .modal:has(.ia-revisao){max-width:920px}
+  .ia-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .ia-par{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 0;border-bottom:1px solid var(--line2)}
+  @media(min-width:640px){ .ia-par{grid-template-columns:1fr 1fr;gap:10px} }
+  .ia-cel{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;overflow-wrap:anywhere;font-size:var(--fs-base)}
+  .ia-sug{display:flex;gap:10px;align-items:flex-start;cursor:pointer} .ia-sug input{width:20px;height:20px;flex:none;margin-top:2px}
+  .ia-sug:has(input:checked){border-color:#2fa866}
+  .ia-cab{display:block;font-size:var(--fs-xs);opacity:.65;margin-bottom:2px} .ia-nada{opacity:.6} .ia-av{display:block;margin-top:5px;font-size:var(--fs-xs);color:#f0b429}
