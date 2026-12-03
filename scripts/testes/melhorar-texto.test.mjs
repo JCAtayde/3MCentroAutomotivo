@@ -12,7 +12,9 @@ const corpo = { campo: 'obs_mecanico', texto: 'correia ruim 60000 km' };
 
 test('Quem pode: administrador e perfil liberado; mecânico nunca', async () => {
   assert.equal(podeMelhorarIA(admin), true);
-  assert.equal(podeMelhorarIA(op('atendente', {})), false);
+  assert.equal(podeMelhorarIA(op('atendente', { melhorar_ia: undefined })), true); // perfil gravado antes da permissão
+  assert.equal(podeMelhorarIA(op('atendente', { melhorar_ia: false })), false);
+  assert.equal(podeMelhorarIA(op('mecanico', { melhorar_ia: undefined })), false);
   assert.equal(podeMelhorarIA(op('atendente', { melhorar_ia: true })), true);
   assert.equal(podeMelhorarIA(op('mecanico', { melhorar_ia: true })), false);
   assert.equal(podeMelhorarIA(permissoes(null)), false);
@@ -33,6 +35,10 @@ test('Entrada e falhas', async () => {
 test('Aviso de números e formatos de resposta', () => {
   assert.deepEqual(pontosParaConferir('troca oleo', 'Foi realizada troca de óleo.'), ['apareceu "foi"', 'apareceu "realizada"']);
   assert.deepEqual(dividirTrechos('oleo 2.5 l. freio ok\npneu'), ['oleo 2.5 l.', 'freio ok', 'pneu']);
+  assert.deepEqual(dividirTrechos('1. Freios\n• bucha ruim, trocar'), ['1. Freios', '• bucha ruim, trocar']);
+  assert.deepEqual(pontosParaConferir('barulho na roda', 'Foi identificado ruído na roda.'), []);
+  assert.deepEqual(pontosParaConferir('trocamos as velas', 'As velas foram substituídas.'), []);
+  assert.deepEqual(montarPartes(['• Diagnóstico: bucha ruim', '1. Freios'], '1| Bucha desgastada.\n2| Freios').map(p => p.sugestao), ['• Diagnóstico: Bucha desgastada.', '1. Freios']);
   assert.deepEqual(montarPartes(['a', 'b'], '2| B.\nlixo').map(p => p.sugestao), ['', 'B.']);
   assert.equal(textoDaResposta({ choices: [{ message: { content: ' a **b** ' } }] }), 'a b');
   assert.equal(textoDaResposta({ output: [{ type: 'reasoning', content: [{ text: 'z' }] }, { type: 'message', content: [{ text: 'ok' }] }] }), 'ok');

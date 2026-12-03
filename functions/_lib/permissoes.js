@@ -21,8 +21,8 @@ export const TODAS_FLAGS = ['painel', 'ordens', 'clientes', 'veiculos', 'finance
 const flagsAll = (v) => Object.fromEntries(TODAS_FLAGS.map(k => [k, v]));
 export const PERFIS_PADRAO = [
   { id: 'mecanico', flags: Object.assign(flagsAll(false), { ordens: true, editar: true, liberar: true, midia_entrada: true, midia_problemas: true, modo_mec: true }) },
-  { id: 'atendente', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, fornecedores: true, boletos: true, regras: true, editar: true, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true }) },
-  { id: 'gestor', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, saldos: true, fornecedores: true, boletos: true, regras: true, editar: true, excluir: false, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, reabrir: true, auditoria: true, importar: true }) },
+  { id: 'atendente', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, fornecedores: true, boletos: true, regras: true, editar: true, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, melhorar_ia: true }) },
+  { id: 'gestor', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, saldos: true, fornecedores: true, boletos: true, regras: true, editar: true, excluir: false, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, reabrir: true, auditoria: true, importar: true, melhorar_ia: true }) },
   { id: 'admin', flags: flagsAll(true) },
 ];
 
@@ -58,6 +58,8 @@ export function permissoes(usuario, perfis, mecanicos = []) {
     perf = achar(mec ? 'mecanico' : socio ? 'gestor' : 'atendente');
   }
   const flags = { ...((perf && perf.flags) || {}) };
+  // Permissão nova: perfil gravado antes dela existir segue o padrão (atendente e gestor usam), até o administrador marcar ou desmarcar.
+  if (perf && flags.melhorar_ia === undefined) flags.melhorar_ia = PERFIS_PADRAO.some(p => p.id === perf.id && p.flags.melhorar_ia);
   // ehMecRestrito(): modo mecânico ou ligado a um mecânico, sem ser gestor (gestor = vê saldos). Na dúvida, fecha.
   const restrito = !flags.saldos && (!!flags.modo_mec || !!mecanicoId);
   // semDados: o mecânico de verdade, que não vê valores nem recebe. Esse não recebe caixa, salários, custos

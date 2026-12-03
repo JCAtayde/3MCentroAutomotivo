@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-03.4';
+const APP_VERSAO='2026-12-03.5';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -1667,7 +1667,7 @@ async function melhorarIA(btn,oid,campo,boxId){
   revisaoIA={oid,campo,original,partes:d.partes};
   const linha=(p,k)=>`<div class="ia-par"><div class="ia-cel"><span class="ia-cab">Original</span>${esc(p.original)}</div>${p.sugestao&&p.sugestao!==p.original
     ?`<label class="ia-cel ia-sug"><input type="checkbox" data-ia="${k}" onchange="usarTrechoIA(${k},this)"><span><span class="ia-cab">IA · marque para usar</span>${esc(p.sugestao)}${p.conferir.length?`<span class="ia-av">⚠️ Confira: ${esc(p.conferir.join(', '))}</span>`:''}</span></label>`
-    :'<div class="ia-cel ia-nada">Sem mudança</div>'}</div>`;
+    :`<div class="ia-cel ia-nada">${p.sugestao?'Já estava bom: sem mudança':'A IA não respondeu este trecho'}</div>`}</div>`;
   openModal(`<div class="ia-revisao"><h3>✨ Revisar texto da IA</h3>
     <p class="sub">${campo==='obs_mecanico'?'Observação do mecânico':'Observação geral'}. Marque só os trechos que quer usar. A OS só muda se você aprovar.</p>
     <div class="ia-acoes"><button type="button" class="btn sm ghost" onclick="usarTodosIA(true)">Usar todos</button><button type="button" class="btn sm ghost" onclick="usarTodosIA(false)">Voltar ao original</button></div>
@@ -3098,12 +3098,12 @@ const TODAS_FLAGS=[...FLAGS_TELAS,...FLAGS_ACOES,...FLAGS_MIDIA,['modo_mec','Mod
 function flagsAll(v){ const o={}; TODAS_FLAGS.forEach(k=>o[k]=v); return o; }
 const PERFIS_PADRAO=[
   {id:'mecanico',nome:'Mecânico',icone:'🔧',sistema:true,flags:Object.assign(flagsAll(false),{ordens:true,editar:true,liberar:true,midia_entrada:true,midia_problemas:true,modo_mec:true})},
-  {id:'atendente',nome:'Atendente',icone:'🧾',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,fornecedores:true,boletos:true,regras:true,editar:true,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true})},
-  {id:'gestor',nome:'Gestor',icone:'👔',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,saldos:true,fornecedores:true,boletos:true,regras:true,editar:true,excluir:false,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,reabrir:true,auditoria:true,importar:true})},
+  {id:'atendente',nome:'Atendente',icone:'🧾',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,fornecedores:true,boletos:true,regras:true,editar:true,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,melhorar_ia:true})},
+  {id:'gestor',nome:'Gestor',icone:'👔',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,saldos:true,fornecedores:true,boletos:true,regras:true,editar:true,excluir:false,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,reabrir:true,auditoria:true,importar:true,melhorar_ia:true})},
   {id:'admin',nome:'Administrador',icone:'👑',sistema:true,flags:flagsAll(true)},
 ];
 function getPerfis(){ if(!state.perfis||!Array.isArray(state.perfis)||!state.perfis.length){ state.perfis=PERFIS_PADRAO.map(p=>({...p,flags:{...p.flags}})); } return state.perfis; }
-function carregarPerfis(){ try{ if(state.config&&state.config.perfis_json){ const arr=JSON.parse(state.config.perfis_json); if(Array.isArray(arr)&&arr.length) state.perfis=arr; } }catch(e){} getPerfis(); }
+function carregarPerfis(){ try{ if(state.config&&state.config.perfis_json){ const arr=JSON.parse(state.config.perfis_json); if(Array.isArray(arr)&&arr.length) state.perfis=arr; } }catch(e){} getPerfis().forEach(p=>{ if(p.flags&&p.flags.melhorar_ia===undefined) p.flags.melhorar_ia=PERFIS_PADRAO.some(x=>x.id===p.id&&x.flags.melhorar_ia); }); }
 function salvarPerfis(){ state.config.perfis_json=JSON.stringify(getPerfis()); salvar(); }
 function contaUsuariosPerfil(pid){ return (state.usuarios||[]).filter(u=>{ if(u.papel==='admin') return pid==='admin'; return (u.perfil||perfilPadraoLegado(u))===pid; }).length; }
 function renderPerfis(){
