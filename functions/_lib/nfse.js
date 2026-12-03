@@ -23,6 +23,12 @@ const texto = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').repla
   .slice(0, max).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const dec2 = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
 const dataHoraGO = (t = Date.now()) => new Date(t - 3 * 3600000).toISOString().slice(0, 19) + '-03:00';
+// Hora da DPS com 2 minutos de folga: se o relógio da Receita estiver atrasado, a hora exata é recusada (E0008, 03/12/2026).
+// Nunca volta para o dia anterior, para não mudar a data nem o mês da nota.
+export function horaDPS(t = Date.now()) {
+  const agora = dataHoraGO(t), antes = dataHoraGO(t - 120000);
+  return antes.slice(0, 10) === agora.slice(0, 10) ? antes : agora.slice(0, 10) + 'T00:00:00-03:00';
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** Id da DPS: "DPS" + município (7) + tipo de inscrição (2 = CNPJ) + CNPJ (14) + série (5) + número (15). */
@@ -65,7 +71,7 @@ export function montarInfDPS(d) {
   const info = texto(d.infoCompl, 2000);
   const infDPS =
     `<infDPS Id="${id}">` +
-    `<tpAmb>${Number(d.tpAmb) === 1 ? 1 : 2}</tpAmb><dhEmi>${dataHoraGO()}</dhEmi><verAplic>${VER_APLIC}</verAplic>` +
+    `<tpAmb>${Number(d.tpAmb) === 1 ? 1 : 2}</tpAmb><dhEmi>${horaDPS()}</dhEmi><verAplic>${VER_APLIC}</verAplic>` +
     `<serie>${soDigitos(d.serie)}</serie><nDPS>${Number(soDigitos(d.numero))}</nDPS><dCompet>${dCompet}</dCompet>` +
     `<tpEmit>1</tpEmit><cLocEmi>${emp.cMun}</cLocEmi>` +
     // Emitente = prestador: nome e endereço vêm do cadastro da prefeitura.
