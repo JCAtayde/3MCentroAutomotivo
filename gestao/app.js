@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-01.2';
+const APP_VERSAO='2026-12-03.1';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -186,7 +186,7 @@ function aplicarRespostaUpsert(t,resp,enviados){ if(!resp) return false; let mud
 function atualizarTelaSeLivre(){ const a=document.activeElement; const digitando=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable);
   const janela=document.getElementById('overlay'); const aberta=janela&&janela.classList.contains('open');
   if(!digitando&&!aberta) refreshAtual(); }
-function avisarConflitos(lista){ const nomes={status:'status',itens:'peças',maodeobra:'mão de obra',descontos:'descontos',obs_mecanico:'laudo',obs_admin:'observação',reclamacao:'reclamação',valor:'valor',data:'data',km:'KM',mecanico_id:'mecânico',pecas_prev:'peças anotadas',midias:'fotos'};
+function avisarConflitos(lista){ const nomes={status:'status',itens:'peças',maodeobra:'mão de obra',descontos:'descontos',obs_mecanico:'laudo',obs_admin:'observação interna',obs_geral:'observação geral',reclamacao:'reclamação',valor:'valor',data:'data',km:'KM',mecanico_id:'mecânico',pecas_prev:'peças anotadas',midias:'fotos'};
   lista.forEach(c=>{ toast('⚠️ '+c.quem+' alterou '+(c.campos||[]).map(k=>nomes[k]||k).join(', ')+' de '+(c.rotulo||'um registro')+' ao mesmo tempo. Ficou a versão de '+c.quem+' nesse ponto; a sua está no histórico.'); clearTimeout(toastT); toastT=setTimeout(()=>document.getElementById('toast').classList.remove('show'),9000); }); }
 async function sincronizar(){
   if(!sessionStorage.getItem(AUTH_KEY)) return; // sem login o servidor não responde
@@ -1285,6 +1285,7 @@ function secaoFichaHTML(vid,tipo,osId){
       <div class="kv"><b>KM na entrada:</b> ${o.km?nfmt(o.km)+' km':'—'}</div>
       ${o.reclamacao?`<h3>Reclamação do cliente</h3><div>${esc(o.reclamacao)}</div>`:''}
       ${o.obs_mecanico?`<h3>Observação do mecânico</h3><div>${esc(o.obs_mecanico)}</div>`:''}
+      ${obsGeralImpressa(o)}
       ${pecas?`<h3>Peças / produtos</h3><table><tr><td style="color:#999;font-size:11px"><b>ITEM</b></td><td style="text-align:center;color:#999;font-size:11px"><b>QTD</b></td><td style="text-align:right;color:#999;font-size:11px"><b>UNIT.</b></td><td style="text-align:right;color:#999;font-size:11px"><b>SUBTOTAL</b></td></tr>${pecas}</table>`:''}
       ${mo?`<h3>Mão de obra</h3><table>${mo}</table>`:''}
       <div class="tot-box">
@@ -1297,6 +1298,8 @@ function secaoFichaHTML(vid,tipo,osId){
   }
   return '';
 }
+// Observação geral (compromisso ou ciência do cliente): sai na OS impressa. A obs_admin é interna e nunca sai.
+function obsGeralImpressa(o){ const t=String(o.obs_geral||'').trim(); return t?`<h3>Observação geral</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #d9d9d9;border-radius:8px;padding:8px 10px">${esc(t)}</div>`:''; }
 function secaoPagamentosFicha(o){
   const pgs=pagamentosOS(o.id); if(!pgs.length) return '';
   const pago=pagoOS(o.id); const rest=restanteOS(o);
@@ -1547,6 +1550,7 @@ function renderOsDet(id){
   let corpo = editavel
     ? blocoDiagnostico(o)
     : `<div class="note-label">Observação do mecânico</div><div class="note ${o.obs_mecanico?'':'empty-note'}">${o.obs_mecanico?esc(o.obs_mecanico):'—'}</div>`;
+  corpo += blocoObsGeral(o);
   corpo += `
     ${podeMidiaEntrada()?blocoMidias(o,'entrada',podeAddEntrada(o)):''}
     ${podeMidiaProblemas()?blocoMidias(o,'defeito',podeAddDefeito(o)):''}
@@ -1613,6 +1617,19 @@ function blocoDiagnostico(o){
       <div class="field"><label>Qtd</label><input id="ppQtd-${o.id}" inputmode="numeric" placeholder="1"></div></div>
       <div class="form-actions"><button class="btn sm green" onclick='adicionarPecaPrev("${o.id}")'>+ Anotar peça</button></div></div>`:''}`;
 }
+// Observação geral da administração: aparece na OS impressa e baixada. O mecânico não altera.
+function blocoObsGeral(o){
+  const ed=pode('editar')&&!ehMecRestrito(), t=String(o.obs_geral||'');
+  if(!ed) return t.trim()?`<div class="note-label">Observação geral</div><div class="note">${esc(t)}</div>`:'';
+  return `<div class="section-label" style="margin-top:14px">📝 Observação geral (sai na OS impressa)</div>
+    <textarea id="obsGeralBox" class="diag-area" rows="3" placeholder="Compromisso do cliente, ciência de algo do carro…" oninput='autoObsGeral("${o.id}",this.value)'>${esc(t)}</textarea>
+    <div class="hint" id="obsGeralStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita. O cliente lê este texto.</div>`;
+}
+let obsGeralTimer=null;
+function autoObsGeral(oid,valor){ const o=getOS(oid); if(!o) return; o.obs_geral=valor; o.atualizado=Date.now();
+  const st=document.getElementById('obsGeralStatus'); if(st) st.textContent='Salvando…';
+  if(obsGeralTimer) clearTimeout(obsGeralTimer);
+  obsGeralTimer=setTimeout(function(){ cacheSave(); enviarMudancas(); const s=document.getElementById('obsGeralStatus'); if(s) s.textContent='Salvo ✓'; }, 800); }
 function salvarDiagnostico(oid){ const o=getOS(oid); if(!o) return; o.obs_mecanico=val('diagBox'); o.atualizado=Date.now(); salvar(); toast('Diagnóstico salvo ✓'); }
 let diagTimer=null;
 function autoDiag(oid,valor){ const o=getOS(oid); if(!o) return; o.obs_mecanico=valor; o.atualizado=Date.now();
@@ -2734,7 +2751,7 @@ function openOS(id, veiculoFixo){ if(!pode('editar')){ toast('Sem permissão par
   osMdo = o?(o.maodeobra||[]).map(m=>({id:uid(),desc:m.desc||'',mecanico_id:m.mecanico_id||'',valor:m.valor?String(m.valor).replace('.',','):'',
     terc:!!m.terc,prestador:m.prestador||'',custo:m.custo?String(m.custo).replace('.',','):''})) : [];
   osMecRespPrev = o?(o.mecanico_id||''):'';
-  osEditIni = o?{itens:JSON.stringify(osItens), mdo:JSON.stringify(osMdo), campos:{veiculo_id:o.veiculo_id||'', data:o.data||'', km:Number(o.km)||0, reclamacao:(o.reclamacao||'').trim(), obs_mecanico:(o.obs_mecanico||'').trim(), obs_admin:(o.obs_admin||'').trim(), mecanico_id:o.mecanico_id||''}}:null;
+  osEditIni = o?{itens:JSON.stringify(osItens), mdo:JSON.stringify(osMdo), campos:{veiculo_id:o.veiculo_id||'', data:o.data||'', km:Number(o.km)||0, reclamacao:(o.reclamacao||'').trim(), obs_mecanico:(o.obs_mecanico||'').trim(), obs_admin:(o.obs_admin||'').trim(), obs_geral:(o.obs_geral||'').trim(), mecanico_id:o.mecanico_id||''}}:null;
   let veiculoCampo;
   if(osFixoVeiculo){ const v=getVeiculo(osFixoVeiculo); const c=getCliente(v.cliente_id);
     veiculoCampo=`<div class="field"><label>Veículo</label><div class="note">${esc((c?.nome||'')+' — '+nomeVeiculo(v)+' ('+(v.placa||'')+')')}</div><input type="hidden" id="osVeiculo" value="${osFixoVeiculo}"></div>`;
@@ -2752,7 +2769,8 @@ function openOS(id, veiculoFixo){ if(!pode('editar')){ toast('Sem permissão par
       <div class="field"><label>KM na entrada</label><input id="osKm" type="number" inputmode="numeric" value="${o?o.km:''}" placeholder="45000" oninput="calcOsPrevia()"></div></div>
     <div class="field"><label>Reclamação do cliente</label><textarea id="osRec" rows="2" placeholder="O que o cliente relatou / motivo da vinda">${o?esc(o.reclamacao):''}</textarea></div>
     <div class="field"><label>Observação do mecânico (laudo)</label><textarea id="osMec" rows="2" placeholder="Diagnóstico e outros problemas encontrados">${o?esc(o.obs_mecanico):''}</textarea></div>
-    <div class="field"><label>Observação da administração</label><textarea id="osAdm" rows="2" placeholder="Anotações internas sobre o veículo/cliente">${o?esc(o.obs_admin):''}</textarea></div>
+    <div class="field"><label>Observação interna da administração (não sai na impressão)</label><textarea id="osAdm" rows="2" placeholder="Anotações internas sobre o veículo/cliente">${o?esc(o.obs_admin):''}</textarea></div>
+    <div class="field" ${ehMecRestrito()?'style="display:none"':''}><label>Observação geral (sai na OS impressa)</label><textarea id="osGeral" rows="3" placeholder="Compromisso do cliente, ciência de algo do carro…">${o?esc(o.obs_geral||''):''}</textarea></div>
     <div class="field"><label>Mecânico responsável</label><select id="osMecResp" onchange="osMecRespChange()"><option value="">—</option>${mecanicosAtivos().map(m=>`<option value="${m.id}" ${o&&o.mecanico_id===m.id?'selected':''}>${esc(m.nome)}</option>`).join('')}</select><div class="hint" style="margin:4px 0 0">Ao escolher, todas as mãos de obra já ficam com esse mecânico. Você pode trocar linha por linha se outro fez o serviço.</div></div>
     <div class="field" style="margin-bottom:8px"><label>Peças / produtos — informe quantidade e valor unitário</label></div>
     <div id="osItensBox"></div>
@@ -2832,7 +2850,7 @@ function saveOS(id){
     ?{id:uid(),desc:tc((m.desc||'').trim()),mecanico_id:'',valor:moneyParse(m.valor),terc:true,prestador:tc((m.prestador||'').trim()),custo:moneyParse(m.custo)}
     :{id:uid(),desc:tc((m.desc||'').trim()),mecanico_id:m.mecanico_id||'',valor:moneyParse(m.valor)});
   const antigo=id?getOS(id):null;
-  const dados={veiculo_id:vid,data,km:km||0,reclamacao:val('osRec').trim(),obs_mecanico:val('osMec').trim(),obs_admin:val('osAdm').trim(),itens,maodeobra,mecanico_id:val('osMecResp')||'',
+  const dados={veiculo_id:vid,data,km:km||0,reclamacao:val('osRec').trim(),obs_mecanico:val('osMec').trim(),obs_admin:val('osAdm').trim(),obs_geral:val('osGeral').trim(),itens,maodeobra,mecanico_id:val('osMecResp')||'',
     status:antigo?osStatus(antigo):'aguardando', agenda_data:antigo?antigo.agenda_data:'', agenda_hora:antigo?antigo.agenda_hora:''};
   let osid;
   // Editor aberto há tempo: grava só o que a pessoa mexeu aqui; o resto fica como está agora (pode ter vindo de outro aparelho).
@@ -4736,7 +4754,7 @@ function histTextoMud(m){ const nome=(HIST_CAMPOS[m.campo]||m.campo); if(m.campo
   return nome+': '+histVal(m.campo,m.de)+' → '+histVal(m.campo,m.para); }
 function histVal(campo,v){ if(v===''||v==null) return 'vazio'; if(['valor','custo','taxa','liquido','salario'].includes(campo)&&!isNaN(Number(v))) return moneyFmt(Number(v));
   if(campo==='status') return faseLabel(v); if(campo==='mecanico_id'||campo==='mecanico'){ const m=(state.mecanicos||[]).find(x=>x.id===v); return m?m.nome:v; } return v; }
-const HIST_CAMPOS={status:'Status',data:'Data',km:'KM',reclamacao:'Reclamação',obs_mecanico:'Laudo do mecânico',obs_admin:'Obs. interna',itens:'Peças',maodeobra:'Mão de obra',descontos:'Descontos',mecanico_id:'Mecânico responsável',agenda_data:'Data agendada',agenda_hora:'Hora agendada',fechado_em:'Data de fechamento',pecas_prev:'Peças anotadas',midias:'Fotos/vídeos',veiculo_id:'Veículo',valor:'Valor',custo:'Custo',qtde:'Qtd',nome:'Nome',desc:'Descrição',taxa:'Taxa',liquido:'Líquido',forma:'Forma',descricao:'Descrição',vencimento:'Vencimento',pagamento:'Pagamento',telefone1:'Telefone',cpf:'CPF/CNPJ',placa:'Placa',modelo:'Modelo',km_atual:'KM atual',salario:'Salário',percentual:'Comissão %',motivo:'Motivo',motivo_rejeicao:'Motivo da recusa'};
+const HIST_CAMPOS={status:'Status',data:'Data',km:'KM',reclamacao:'Reclamação',obs_mecanico:'Laudo do mecânico',obs_admin:'Obs. interna',obs_geral:'Observação geral',itens:'Peças',maodeobra:'Mão de obra',descontos:'Descontos',mecanico_id:'Mecânico responsável',agenda_data:'Data agendada',agenda_hora:'Hora agendada',fechado_em:'Data de fechamento',pecas_prev:'Peças anotadas',midias:'Fotos/vídeos',veiculo_id:'Veículo',valor:'Valor',custo:'Custo',qtde:'Qtd',nome:'Nome',desc:'Descrição',taxa:'Taxa',liquido:'Líquido',forma:'Forma',descricao:'Descrição',vencimento:'Vencimento',pagamento:'Pagamento',telefone1:'Telefone',cpf:'CPF/CNPJ',placa:'Placa',modelo:'Modelo',km_atual:'KM atual',salario:'Salário',percentual:'Comissão %',motivo:'Motivo',motivo_rejeicao:'Motivo da recusa'};
 async function abrirHistorico(tabela,id){ openModal('<div class="note">Carregando histórico…</div>');
   try{ const r=await fetch(API+'/historico?tabela='+encodeURIComponent(tabela)+'&id='+encodeURIComponent(id)); const d=await r.json(); if(!r.ok) throw new Error(d.error||('http '+r.status));
     const it=d.itens||[];

@@ -19,7 +19,7 @@ import { permissoesDoUsuario, filtrarEstado, conferirGravacao, podeExcluir, conf
 const SCHEMA = {
   clientes: { cols:['id','nome','tipo','telefone1','telefone2','endereco','obs','contatos','nascimento','zap_num','lead','cpf','rua','setor','cidade','estado','cep','quadra','lote','numero','complemento','categoria','razao','reativado_em','criado','atualizado','versao'], json:['contatos'] },
   veiculos: { cols:['id','cliente_id','placa','modelo','ano','cor','km_atual','media_km_mes','entrevista','inspecao','cambio','criado','atualizado','versao'], json:['entrevista','inspecao'] },
-  ordens:   { cols:['id','veiculo_id','data','km','reclamacao','obs_mecanico','obs_admin','itens','maodeobra','status','agenda_data','agenda_hora','mecanico_id','midias','codigo','pecas_prev','descontos','retorno_de','faltou','motivo_rejeicao','fechado_em','revisao_de','revisada_para','criado','atualizado','versao'], json:['itens','maodeobra','midias','pecas_prev','descontos','faltou'] },
+  ordens:   { cols:['id','veiculo_id','data','km','reclamacao','obs_mecanico','obs_admin','obs_geral','itens','maodeobra','status','agenda_data','agenda_hora','mecanico_id','midias','codigo','pecas_prev','descontos','retorno_de','faltou','motivo_rejeicao','fechado_em','revisao_de','revisada_para','criado','atualizado','versao'], json:['itens','maodeobra','midias','pecas_prev','descontos','faltou'] },
   regras:   { cols:['id','nome','km','meses','ordem','preco'], json:[] },
   mecanicos:{ cols:['id','nome','percentual','ativo','telefone','salario','funcao','socio','assiduidade','folha_mensal','criado','atualizado','versao'], json:['folha_mensal'] },
   caixa:    { cols:['id','tipo','data','valor','forma','taxa','liquido','descricao','ordem_id','parcelas','categoria','funcionario_id','cartao_tipo','socio','conta','vencimento','pagamento','fornecedor_id','parcela_grupo','nota','competencia','criado','atualizado','versao'], json:[] },
@@ -55,6 +55,7 @@ export async function onRequest(context) {
   await coluna(DB, 'clientes', 'reativado_em INTEGER');
   await coluna(DB, 'ordens', 'revisao_de TEXT');
   await coluna(DB, 'ordens', 'revisada_para TEXT');
+  await coluna(DB, 'ordens', 'obs_geral TEXT');
   await coluna(DB, 'caixa', 'competencia TEXT');
   // Versão de cada linha, aumentada pelo servidor a cada gravação (para juntar o que dois aparelhos mudaram).
   for (const t of TABELAS_COM_VERSAO) { await coluna(DB, t, 'versao INTEGER'); }
@@ -98,7 +99,7 @@ export async function onRequest(context) {
         orcamentos: (orc.results || []),
         termos: await listaTermos(DB, ord.results || []),
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
-        app_versao: '2026-12-01.2',
+        app_versao: '2026-12-03.1',
         config,
       }, perm, usuario && usuario.id));
     }

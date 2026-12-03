@@ -19,7 +19,7 @@ export const JANELA_MS = 15 * 60 * 1000;
 const IGNORAR = new Set(['id', 'criado', 'atualizado', 'versao']);
 
 export const NOMES_CAMPOS = {
-  status: 'Status', data: 'Data', km: 'KM', reclamacao: 'Reclamação', obs_mecanico: 'Laudo do mecânico', obs_admin: 'Obs. interna',
+  status: 'Status', data: 'Data', km: 'KM', reclamacao: 'Reclamação', obs_mecanico: 'Laudo do mecânico', obs_admin: 'Obs. interna', obs_geral: 'Observação geral',
   itens: 'Peças', maodeobra: 'Mão de obra', descontos: 'Descontos', mecanico_id: 'Mecânico responsável', agenda_data: 'Data agendada',
   agenda_hora: 'Hora agendada', fechado_em: 'Data de fechamento', pecas_prev: 'Peças anotadas', midias: 'Fotos/vídeos', veiculo_id: 'Veículo',
   valor: 'Valor', custo: 'Custo', qtde: 'Qtd', nome: 'Nome', desc: 'Descrição', taxa: 'Taxa', liquido: 'Líquido', forma: 'Forma',
