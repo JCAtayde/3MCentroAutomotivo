@@ -99,7 +99,7 @@ export async function onRequest(context) {
         orcamentos: (orc.results || []),
         termos: await listaTermos(DB, ord.results || []),
         sessao: context.data.usuario ? context.data.usuario.id : null, // quem o servidor diz que está logado
-        app_versao: '2026-12-03.1',
+        app_versao: '2026-12-03.2',
         config,
       }, perm, usuario && usuario.id));
     }

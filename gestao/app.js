@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-03.1';
+const APP_VERSAO='2026-12-03.2';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -1549,6 +1549,7 @@ function renderOsDet(id){
   const editavel = (st==='aguardando'||st==='andamento');
   let corpo = editavel
     ? blocoDiagnostico(o)
+    : (st==='liberado'&&podeEditarObs()) ? blocoObsLiberado(o)
     : `<div class="note-label">Observação do mecânico</div><div class="note ${o.obs_mecanico?'':'empty-note'}">${o.obs_mecanico?esc(o.obs_mecanico):'—'}</div>`;
   corpo += blocoObsGeral(o);
   corpo += `
@@ -1617,19 +1618,29 @@ function blocoDiagnostico(o){
       <div class="field"><label>Qtd</label><input id="ppQtd-${o.id}" inputmode="numeric" placeholder="1"></div></div>
       <div class="form-actions"><button class="btn sm green" onclick='adicionarPecaPrev("${o.id}")'>+ Anotar peça</button></div></div>`:''}`;
 }
+// Carro liberado: a administração ainda corrige o texto do mecânico e a observação interna (a geral já é aberta).
+function podeEditarObs(){ return pode('editar')&&!ehMecRestrito(); }
+function blocoObsLiberado(o){
+  return `<div class="section-label">🔧 Observação do mecânico (sai na OS impressa)</div>
+    <textarea id="obsMecBox" class="diag-area" rows="3" oninput='autoObsOS("${o.id}","obs_mecanico",this.value,"obsMecStatus")'>${esc(o.obs_mecanico||'')}</textarea>
+    <div class="hint" id="obsMecStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita. A mudança fica no Histórico.</div>
+    <div class="section-label" style="margin-top:14px">🔒 Observação interna (não sai na impressão)</div>
+    <textarea id="obsAdmBox" class="diag-area" rows="2" placeholder="Anotações só da equipe" oninput='autoObsOS("${o.id}","obs_admin",this.value,"obsAdmStatus")'>${esc(o.obs_admin||'')}</textarea>
+    <div class="hint" id="obsAdmStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita.</div>`;
+}
 // Observação geral da administração: aparece na OS impressa e baixada. O mecânico não altera.
 function blocoObsGeral(o){
-  const ed=pode('editar')&&!ehMecRestrito(), t=String(o.obs_geral||'');
+  const ed=podeEditarObs(), t=String(o.obs_geral||'');
   if(!ed) return t.trim()?`<div class="note-label">Observação geral</div><div class="note">${esc(t)}</div>`:'';
   return `<div class="section-label" style="margin-top:14px">📝 Observação geral (sai na OS impressa)</div>
-    <textarea id="obsGeralBox" class="diag-area" rows="3" placeholder="Compromisso do cliente, ciência de algo do carro…" oninput='autoObsGeral("${o.id}",this.value)'>${esc(t)}</textarea>
+    <textarea id="obsGeralBox" class="diag-area" rows="3" placeholder="Compromisso do cliente, ciência de algo do carro…" oninput='autoObsOS("${o.id}","obs_geral",this.value,"obsGeralStatus")'>${esc(t)}</textarea>
     <div class="hint" id="obsGeralStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita. O cliente lê este texto.</div>`;
 }
-let obsGeralTimer=null;
-function autoObsGeral(oid,valor){ const o=getOS(oid); if(!o) return; o.obs_geral=valor; o.atualizado=Date.now();
-  const st=document.getElementById('obsGeralStatus'); if(st) st.textContent='Salvando…';
-  if(obsGeralTimer) clearTimeout(obsGeralTimer);
-  obsGeralTimer=setTimeout(function(){ cacheSave(); enviarMudancas(); const s=document.getElementById('obsGeralStatus'); if(s) s.textContent='Salvo ✓'; }, 800); }
+let obsTimer=null; const obsPendentes=new Set();
+function autoObsOS(oid,campo,valor,statusId){ const o=getOS(oid); if(!o) return; o[campo]=valor; o.atualizado=Date.now();
+  obsPendentes.add(statusId); const st=document.getElementById(statusId); if(st) st.textContent='Salvando…';
+  if(obsTimer) clearTimeout(obsTimer);
+  obsTimer=setTimeout(function(){ cacheSave(); enviarMudancas(); obsPendentes.forEach(x=>{ const s=document.getElementById(x); if(s) s.textContent='Salvo ✓'; }); obsPendentes.clear(); }, 800); }
 function salvarDiagnostico(oid){ const o=getOS(oid); if(!o) return; o.obs_mecanico=val('diagBox'); o.atualizado=Date.now(); salvar(); toast('Diagnóstico salvo ✓'); }
 let diagTimer=null;
 function autoDiag(oid,valor){ const o=getOS(oid); if(!o) return; o.obs_mecanico=valor; o.atualizado=Date.now();
