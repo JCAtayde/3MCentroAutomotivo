@@ -4,10 +4,12 @@
  *  - O link vale 7 dias e um aceite só. No banco fica só o resumo do link, nunca o link.
  *  - Deixa de valer se o serviço mudar (impressão do orçamento diferente) ou se a OS encerrar.
  *  - As fotos ficam no R2 em termo/<aleatório>/..., fora da rota pública de mídia: só o administrador abre.
+ *  - Dois tipos (coluna tipo): 'servico' (vazio nos antigos) e 'retirada' (termo de retirada do veículo, que não depende
+ *    do orçamento: vale também com a OS rejeitada ou executada).
  * Este arquivo não exporta onRequest, então não vira rota.
  */
 import { totaisOS } from './contas-os.js';
-import { umaVez } from './esquema.js';
+import { umaVez, coluna } from './esquema.js';
 
 export const SQL_TERMOS = [
   `CREATE TABLE IF NOT EXISTS termos_servico (
@@ -22,6 +24,8 @@ export const DIAS_TERMO = 7;
 export const ANOS_FOTOS = 5;
 export const FOTOS = ['selfie', 'frente', 'verso'];
 export const STATUS_TERMO = ['aguardando', 'andamento', 'liberado'];
+export const STATUS_RETIRADA = ['aguardando', 'andamento', 'liberado', 'rejeitado', 'executado'];
+export const ehRetirada = (t) => !!t && t.tipo === 'retirada';
 const MAX_FOTO = 3 * 1024 * 1024, MIN_FOTO = 2000;
 
 export async function sha256(x) {
@@ -55,6 +59,7 @@ export function situacaoTermo(termo, os, impressaoAtual, agora = Date.now()) {
   if (termo.aceito_em) return 'Este termo já foi aceito. Obrigado!';
   if (termo.cancelado) return 'Este link foi substituído ou cancelado. Peça o link novo à oficina.';
   if (Number(termo.expira) < agora) return 'Este link venceu. Peça um novo à oficina.';
+  if (ehRetirada(termo)) return os && STATUS_RETIRADA.includes(os.status || 'aguardando') ? '' : 'Esta ordem de serviço não está mais disponível. Fale com a oficina.';
   if (!os || !STATUS_TERMO.includes(os.status || 'aguardando')) return 'Este serviço não está mais aberto. Fale com a oficina.';
   if (termo.impressao !== impressaoAtual) return 'O serviço foi atualizado depois que este link foi enviado. Peça o link novo à oficina.';
   return '';
@@ -141,8 +146,57 @@ export function montarTexto(modelo, { os, veiculo, cliente, empresa, prazo, obs,
 export const CAMPOS_MODELO = ['os', 'data', 'cliente', 'cpf', 'carro', 'placa', 'km', 'oficina', 'cnpj', 'endereco', 'reclamacao', 'servicos', 'pecas', 'total', 'prazo', 'observacao'];
 export const camposErrados = (modelo) => [...new Set([...String(modelo || '').matchAll(/\{([^{}\n]{1,30})\}/g)].map(m => m[1]).filter(k => !CAMPOS_MODELO.includes(k)))];
 
+export const MODELO_RETIRADA = `TERMO DE RETIRADA DO VEÍCULO
+OS {os} · {data}
+
+1. CLIENTE
+Titular do cadastro: {cliente}
+CPF/CNPJ no cadastro: {cpf}
+
+2. VEÍCULO
+{carro} · Placa {placa} · KM na entrada {km}
+
+3. OFICINA
+{oficina} · CNPJ {cnpj}
+{endereco}
+
+4. SITUAÇÃO DO SERVIÇO
+{situacao}
+Problema relatado na entrada: {reclamacao}
+Defeitos apontados pela oficina: {defeitos}
+
+5. COMO O VEÍCULO SAI
+{como}
+Quem vai retirar: {quem}
+
+6. VALORES
+{valores}
+{observacao}
+
+7. DECLARAÇÕES
+Solicito e autorizo a retirada do veículo da oficina, nas condições acima.
+Fui informado dos defeitos apontados pela oficina. Sei que, sem o reparo, o veículo pode não ter condições seguras de rodar, e assumo a responsabilidade pelo transporte e pelo uso do veículo a partir da retirada.
+A oficina não dá garantia sobre serviços que não foram feitos.
+Com a retirada, a oficina deixa de ser responsável pela guarda do veículo e dos objetos deixados nele.
+Se eu não for o titular do cadastro, declaro que tenho autorização do titular para assinar este termo e retirar o veículo.
+
+8. MEUS DADOS E FOTOS
+As fotos e os dados enviados com este termo servem só para comprovar quem aceitou a retirada. Ficam guardados em área privada por até 5 anos, e posso pedir à oficina informações sobre eles ou a exclusão, nos limites da lei (LGPD, Lei 13.709/2018).
+
+Declaro que li, entendi e concordo com este termo.`;
+
+/** Texto do termo de retirada. r = { situacao, como, quem, valores, obs } escritos pela oficina na hora de mandar. */
+export function montarTextoRetirada({ os, veiculo, cliente, empresa, r = {}, agora = Date.now() }) {
+  const lim = (v, n) => String(v || '').replace(/\r\n/g, '\n').trim().slice(0, n);
+  const base = montarTexto('{os}\u0001{data}\u0001{cliente}\u0001{cpf}\u0001{carro}\u0001{placa}\u0001{km}\u0001{oficina}\u0001{cnpj}\u0001{endereco}\u0001{reclamacao}', { os, veiculo, cliente, empresa, agora }).split('\u0001');
+  const campos = { os: base[0], data: base[1], cliente: base[2], cpf: base[3], carro: base[4], placa: base[5], km: base[6], oficina: base[7], cnpj: base[8], endereco: base[9], reclamacao: base[10],
+    defeitos: lim(os.obs_mecanico, 3000) || 'Nenhum registrado.', situacao: lim(r.situacao, 1500) || 'Não informado.', como: lim(r.como, 300) || 'A combinar com a oficina.',
+    quem: lim(r.quem, 300) || 'o próprio cliente', valores: lim(r.valores, 500) || 'Nenhum valor a pagar.', observacao: lim(r.obs, 1500) ? 'Observações: ' + lim(r.obs, 1500) : '' };
+  return MODELO_RETIRADA.replace(/\{([a-z]+)\}/g, (m, k) => (k in campos ? String(campos[k]) : m)).replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export async function carregarModelo(DB) {
   const r = await DB.prepare("SELECT valor FROM termo_config WHERE chave='modelo'").first();
   return (r && r.valor) || MODELO_PADRAO;
 }
-export async function garantirTermos(DB) { await umaVez('termos', () => DB.batch(SQL_TERMOS.map(q => DB.prepare(q)))); }
+export async function garantirTermos(DB) { await umaVez('termos', async () => { await DB.batch(SQL_TERMOS.map(q => DB.prepare(q))); await coluna(DB, 'termos_servico', 'tipo TEXT'); }); }

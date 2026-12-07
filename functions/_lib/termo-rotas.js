@@ -6,19 +6,19 @@
 import { novoToken, faltasAprovacao } from './orcamento-link.js';
 import { totaisOS, impressaoOrcamento } from './contas-os.js';
 import { carregarEmpresa } from './empresa.js';
-import { DIAS_TERMO, FOTOS, STATUS_TERMO, MODELO_PADRAO, CAMPOS_MODELO, sha256, montarTexto, carregarModelo, camposErrados } from './termo.js';
+import { DIAS_TERMO, FOTOS, STATUS_TERMO, STATUS_RETIRADA, MODELO_PADRAO, CAMPOS_MODELO, sha256, montarTexto, montarTextoRetirada, carregarModelo, camposErrados } from './termo.js';
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const parse = (v, d) => { try { return JSON.parse(v) || d; } catch (e) { return d; } };
 
 /** Lista para a tela: sem o texto, sem CPF, sem chave de foto. */
 export async function listaTermos(DB, ordens) {
-  const r = await DB.prepare('SELECT id, ordem_id, criado, criado_por_nome, expira, impressao, total, cancelado, aceito_em, nome, cpf_confere, visto, fotos FROM termos_servico ORDER BY criado DESC LIMIT 2000').all();
+  const r = await DB.prepare('SELECT id, ordem_id, tipo, criado, criado_por_nome, expira, impressao, total, cancelado, aceito_em, nome, cpf_confere, visto, fotos FROM termos_servico ORDER BY criado DESC LIMIT 2000').all();
   const porId = new Map((ordens || []).map(o => [o.id, o])), cache = new Map(), saida = [];
   for (const { impressao, fotos, ...t } of r.results || []) {
     const os = porId.get(t.ordem_id);
     if (os && !cache.has(os.id)) cache.set(os.id, await impressaoOrcamento(os));
-    saida.push({ ...t, mudou: os ? cache.get(os.id) !== impressao : false, tem_fotos: !!fotos });
+    saida.push({ ...t, tipo: t.tipo || 'servico', mudou: os && t.tipo !== 'retirada' ? cache.get(os.id) !== impressao : false, tem_fotos: !!fotos });
   }
   return saida;
 }
@@ -73,23 +73,28 @@ export async function rotaTermo({ acao, request, env, url, DB, usuario, perm, an
   if (acao === 'termo_previa' || acao === 'termo_enviar') {
     const os = await osPorId(body.ordem_id);
     if (!os) return json({ error: 'OS não encontrada.' }, 404);
-    if (!STATUS_TERMO.includes(os.status || 'aguardando')) return json({ error: 'O termo só vai com a OS aberta (aguardando, em andamento ou liberada).' }, 400);
+    const retirada = body.tipo === 'retirada', tipo = retirada ? 'retirada' : 'servico', nomeTermo = retirada ? 'termo de retirada' : 'termo';
+    if (retirada && !STATUS_RETIRADA.includes(os.status || 'aguardando')) return json({ error: 'O termo de retirada vale para OS aguardando, em andamento, liberada, rejeitada ou executada.' }, 400);
+    if (!retirada && !STATUS_TERMO.includes(os.status || 'aguardando')) return json({ error: 'O termo só vai com a OS aberta (aguardando, em andamento ou liberada).' }, 400);
     const v = await DB.prepare('SELECT * FROM veiculos WHERE id=?').bind(os.veiculo_id).first();
     const c = v ? await DB.prepare('SELECT * FROM clientes WHERE id=?').bind(v.cliente_id).first() : null;
     const faltas = faltasAprovacao(c, v);
     if (faltas.length) return json({ error: 'Complete antes de mandar o termo: ' + faltas.join(', ') + '.' }, 400);
     const total = totaisOS(os).total;
-    if (!(total > 0)) return json({ error: 'A OS está sem valor. Lance as peças e a mão de obra antes.' }, 400);
-    const texto = montarTexto(await carregarModelo(DB), { os, veiculo: v, cliente: c, empresa: await carregarEmpresa(DB), prazo: body.prazo, obs: body.obs });
+    if (!retirada && !(total > 0)) return json({ error: 'A OS está sem valor. Lance as peças e a mão de obra antes.' }, 400);
+    const texto = retirada
+      ? montarTextoRetirada({ os, veiculo: v, cliente: c, empresa: await carregarEmpresa(DB), r: body })
+      : montarTexto(await carregarModelo(DB), { os, veiculo: v, cliente: c, empresa: await carregarEmpresa(DB), prazo: body.prazo, obs: body.obs });
     if (acao === 'termo_previa') return json({ texto });
     if (!env.MEDIA) return json({ error: 'O lugar de guardar as fotos (R2) não está ligado.' }, 500);
     const token = novoToken(), agora = Date.now(), expira = agora + DIAS_TERMO * 864e5;
     await DB.batch([
-      DB.prepare('UPDATE termos_servico SET cancelado=? WHERE ordem_id=? AND aceito_em IS NULL AND cancelado IS NULL').bind(agora, os.id),
-      DB.prepare('INSERT INTO termos_servico (id,token_hash,ordem_id,codigo,criado,criado_por,criado_por_nome,expira,impressao,total,texto,texto_hash,cpf_cadastro) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(crypto.randomUUID(), await sha256(token), os.id, os.codigo || '', agora, usuario ? usuario.id : '', usuario ? usuario.nome : '', expira, await impressaoOrcamento(os), total, texto, await sha256(texto), c.cpf || ''),
+      // Um link aberto por tipo: o novo cancela o anterior do mesmo tipo.
+      DB.prepare("UPDATE termos_servico SET cancelado=? WHERE ordem_id=? AND aceito_em IS NULL AND cancelado IS NULL AND COALESCE(tipo,'servico')=?").bind(agora, os.id, tipo),
+      DB.prepare('INSERT INTO termos_servico (id,token_hash,ordem_id,codigo,criado,criado_por,criado_por_nome,expira,impressao,total,texto,texto_hash,cpf_cadastro,tipo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(crypto.randomUUID(), await sha256(token), os.id, os.codigo || '', agora, usuario ? usuario.id : '', usuario ? usuario.nome : '', expira, retirada ? 'retirada' : await impressaoOrcamento(os), total, texto, await sha256(texto), c.cpf || '', tipo),
     ]);
-    await anota(os.id, os, 'link do termo enviado ao cliente');
+    await anota(os.id, os, 'link do ' + nomeTermo + ' enviado ao cliente');
     return json({ ok: true, url: url.origin + '/termo/' + token, expira });
   }
 

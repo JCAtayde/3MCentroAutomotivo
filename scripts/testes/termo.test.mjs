@@ -64,3 +64,16 @@ test('Backup: reconhece as fotos do termo', () => {
 });
 
 test('Código do texto: qualquer letra trocada muda o código', async () => { assert.notEqual(await sha256('abc'), await sha256('abd')); assert.equal((await sha256('abc')).length, 64); });
+
+test('Termo de retirada: vale com a OS rejeitada ou executada e não depende do orçamento', async () => {
+  const { montarTextoRetirada } = await import('../../functions/_lib/termo.js');
+  const t = { tipo: 'retirada', expira: 2000, impressao: 'retirada' };
+  for (const status of ['rejeitado', 'executado', 'aguardando', 'andamento', 'liberado']) assert.equal(situacaoTermo(t, { status }, 'outra', 1000), '');
+  for (const status of ['agendamento', 'faltou']) assert.match(situacaoTermo(t, { status }, 'x', 1000), /não está mais disponível/);
+  assert.match(situacaoTermo({ ...t, aceito_em: 1 }, { status: 'rejeitado' }, 'x', 1000), /já foi aceito/);
+  assert.match(situacaoTermo(t, { status: 'rejeitado' }, 'x', 3000), /venceu/);
+  const txt = montarTextoRetirada({ os: { codigo: 'T9', obs_mecanico: 'Bomba d\'água vazando', reclamacao: 'Esquentando' }, veiculo: { modelo: 'Fiesta', placa: 'ABC1D23' },
+    cliente: { nome: 'Maria {cpf} Teste', cpf: '52998224725' }, empresa: { fantasia: 'Oficina' }, r: { situacao: 'Cliente não autorizou.', como: 'De guincho.', quem: 'marido' } });
+  assert.match(txt, /TERMO DE RETIRADA/); assert.match(txt, /Maria \{cpf\} Teste/); assert.match(txt, /Bomba d'água vazando/); assert.match(txt, /De guincho\./);
+  assert.match(txt, /Quem vai retirar: marido/); assert.match(txt, /Nenhum valor a pagar/); assert.ok(!txt.includes('52998224725')); assert.ok(!/\{[a-z]+\}/.test(txt.replace('{cpf}', '')));
+});

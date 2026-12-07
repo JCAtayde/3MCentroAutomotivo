@@ -5,7 +5,7 @@ import { tokenValido, novoToken } from '../_lib/orcamento-link.js';
 import { impressaoOrcamento } from '../_lib/contas-os.js';
 import { carregarEmpresa } from '../_lib/empresa.js';
 import { SQL_TABELA_HISTORICO } from '../_lib/historico.js';
-import { garantirTermos, situacaoTermo, sha256, soNum, cpfValido, confereCpf, problemaFoto, FOTOS, ANOS_FOTOS } from '../_lib/termo.js';
+import { garantirTermos, situacaoTermo, sha256, soNum, cpfValido, confereCpf, problemaFoto, ehRetirada, FOTOS, ANOS_FOTOS } from '../_lib/termo.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fone = (f) => { const d = soNum(f); return d.length >= 10 ? d : ''; };
@@ -136,11 +136,11 @@ async function receber(request, env, DB, termo, os) {
     if (!(r.meta && r.meta.changes === 1)) { await apagar(); return json({ error: 'Este termo já foi aceito ou cancelado.' }, 409); }
     try {
       await DB.batch(SQL_TABELA_HISTORICO.map(q => DB.prepare(q)));
-      const quem = 'Cliente pelo link: ' + nome, alvo = os.codigo ? 'OS ' + os.codigo : 'OS';
+      const quem = 'Cliente pelo link: ' + nome, alvo = os.codigo ? 'OS ' + os.codigo : 'OS', ret = ehRetirada(termo);
       await DB.batch([
-        DB.prepare('INSERT INTO logs (id,quando,quem,quem_nome,acao,alvo,detalhe) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), agora, 'cliente', quem, 'Cliente aceitou o termo de serviço', alvo, confere === 0 ? 'CPF diferente do cadastro' : ''),
+        DB.prepare('INSERT INTO logs (id,quando,quem,quem_nome,acao,alvo,detalhe) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), agora, 'cliente', quem, ret ? 'Cliente aceitou o termo de retirada' : 'Cliente aceitou o termo de serviço', alvo, confere === 0 ? 'CPF diferente do cadastro' : ''),
         DB.prepare('INSERT INTO historico (id,quando,ate,quem,quem_nome,tabela,registro_id,rotulo,operacao,mudancas) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(), agora, agora, 'cliente', quem, 'ordens', os.id, alvo, 'alterou',
-          JSON.stringify([{ campo: 'termo', de: '', para: 'aceito pelo cliente com fotos' }])),
+          JSON.stringify([{ campo: 'termo#' + agora, de: '', para: (ret ? 'termo de retirada' : 'termo') + ' aceito pelo cliente com fotos' }])),
       ]);
     } catch (e) { /* o aceite já está gravado; o histórico não pode desfazer */ }
     return json({ ok: true });
@@ -151,11 +151,13 @@ export async function onRequest(context) {
   const { request, env, params } = context;
   const DB = env.DB, token = String(params.token || '');
   const empresa = await carregarEmpresa(DB).catch(() => ({}));
-  const aviso = (t, extra = '') => pagina('Termo de serviço', `<div class="card aviso"><h1>Termo de serviço</h1><p>${esc(t)}</p>${contato}</div>${extra}`, empresa);
+  let titulo = 'Termo de serviço';
+  const aviso = (t, extra = '') => pagina(titulo, `<div class="card aviso"><h1>${esc(titulo)}</h1><p>${esc(t)}</p>${contato}</div>${extra}`, empresa);
   const contato = fone(empresa.fone) ? `<p class="info">Dúvidas? <a href="https://wa.me/55${fone(empresa.fone)}">Fale com a oficina pelo WhatsApp</a>.</p>` : '';
   if (!DB || !tokenValido(token)) return request.method === 'POST' ? json({ error: 'Link inválido.' }, 404) : aviso('Link inválido. Confira ou peça um novo à oficina.');
   await garantirTermos(DB);
   const termo = await DB.prepare('SELECT * FROM termos_servico WHERE token_hash=?').bind(await sha256(token)).first();
+  if (ehRetirada(termo)) titulo = 'Termo de retirada do veículo';
   const os = termo ? await DB.prepare('SELECT * FROM ordens WHERE id=?').bind(termo.ordem_id).first() : null;
   const motivo = situacaoTermo(termo, os, os ? await impressaoOrcamento(os) : '');
 
@@ -170,7 +172,8 @@ export async function onRequest(context) {
   const c = await DB.prepare('SELECT c.nome FROM veiculos v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=?').bind(os.veiculo_id).first();
   const foto = (q, ic, t, aj) => `<div class="foto" id="f_${q}"><div class="mini">${ic}</div><div class="tx"><b>${t}</b><small>${aj}</small>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="ouro tira" data-q="${q}">Tirar foto</button><button type="button" class="nao gal" data-q="${q}" hidden>Escolher foto</button></div></div></div>`;
-  return pagina('Termo de serviço', `<h1>Termo de serviço</h1><p class="sub">${os.codigo ? 'OS ' + esc(os.codigo) + ' · ' : ''}Link válido até ${dataHora(termo.expira).slice(0, 10)}</p>
+  const ret = ehRetirada(termo), oQue = ret ? 'a retirada deste veículo' : 'este serviço';
+  return pagina(titulo, `<h1>${esc(titulo)}</h1><p class="sub">${os.codigo ? 'OS ' + esc(os.codigo) + ' · ' : ''}Link válido até ${dataHora(termo.expira).slice(0, 10)}</p>
     <noscript><div class="card aviso">Abra este link no Chrome ou no Safari para continuar.</div></noscript>
     <div class="card"><h2>1. Leia o termo</h2><div class="texto" tabindex="0">${esc(termo.texto)}</div></div>
     <div class="card"><h2>2. Seus dados</h2>
@@ -180,7 +183,7 @@ export async function onRequest(context) {
       ${foto('selfie', '🤳', 'Você segurando o documento', 'O rosto e o documento juntos.')}
       ${foto('frente', '🪪', 'Documento: frente', 'RG, CNH ou outro documento com foto.')}
       ${foto('verso', '🔄', 'Documento: verso', 'O outro lado do mesmo documento.')}
-      <p class="info">🔒 As fotos servem só para comprovar quem aceitou este serviço. Só o responsável pela oficina abre. Ficam guardadas por até ${ANOS_FOTOS} anos. Prefere não mandar fotos? Fale com a oficina para assinar no balcão.</p></div>
+      <p class="info">🔒 As fotos servem só para comprovar quem aceitou ${oQue}. Só o responsável pela oficina abre. Ficam guardadas por até ${ANOS_FOTOS} anos. Prefere não mandar fotos? Fale com a oficina para assinar no balcão.</p></div>
     <div class="card"><h2>4. Confirme</h2>
       <label class="ck"><input type="checkbox" id="li"><span>Li o termo inteiro, entendi e concordo.</span></label>
       <label class="ck"><input type="checkbox" id="ciente"><span>Estou ciente de que meus dados e fotos ficam guardados para comprovar este aceite.</span></label>

@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-03.5';
+const APP_VERSAO='2026-12-07.1';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -353,10 +353,10 @@ function termosDaOS(oid){ return (state.termos||[]).filter(t=>t.ordem_id===oid).
 function termoPendente(t,agora){ return !t.aceito_em&&!t.cancelado&&!t.mudou&&(t.expira||0)>(agora||Date.now()); }
 function termoHtml(o,st){
   if(!podeMandarOrcamento()) return '';
-  const ts=termosDaOS(o.id), aceitos=ts.filter(t=>t.aceito_em), ult=ts.find(t=>!t.cancelado&&!t.aceito_em), pend=ts.find(t=>termoPendente(t));
+  const ts=termosDaOS(o.id).filter(t=>t.tipo!=='retirada'), aceitos=ts.filter(t=>t.aceito_em), ult=ts.find(t=>!t.cancelado&&!t.aceito_em), pend=ts.find(t=>termoPendente(t));
   const aberta=['aguardando','andamento','liberado'].includes(st);
-  if(!aceitos.length&&!aberta) return '';
-  let h='';
+  let h=retiradaHtml(o,st);
+  if(!aceitos.length&&!aberta) return h;
   aceitos.forEach(t=>{ const alerta=t.cpf_confere===0||t.mudou; const cor=alerta?'var(--amber)':'var(--green)';
     h+=`<div class="note" style="white-space:normal;margin-top:8px;border-color:${cor}"><b style="color:${cor}">✅ Termo aceito pelo cliente</b>
       <div class="s" style="margin-top:4px">${esc(t.nome||'')} · ${quandoBR(t.aceito_em)} · ${moneyFmt(t.total)}${t.tem_fotos?' · com fotos':' · fotos apagadas'}</div>
@@ -370,8 +370,38 @@ function termoHtml(o,st){
     h+=`<div class="form-actions" style="margin-top:8px;align-items:center"><button class="btn sm ${aceitos.length||pend?'ghost':''}" onclick='abrirEnvioTermo("${o.id}")'>📝 ${aceitos.length?'Mandar novo termo':pend?'Mandar o termo de novo':'Mandar termo para o cliente aceitar'}</button>
       ${pend?`<button class="btn sm ghost" onclick='cancelarTermo("${pend.id}")'>Cancelar link</button>`:''}${aviso?`<span class="hint" style="margin:0">${aviso}</span>`:''}</div>`; }
   return h; }
+// Termo de retirada do veículo: link (mesmo aceite com fotos) ou impresso para assinar no balcão.
+const STATUS_RETIRADA=['aguardando','andamento','liberado','rejeitado','executado'];
+function retiradaHtml(o,st){
+  if(!STATUS_RETIRADA.includes(st)) return '';
+  const ts=termosDaOS(o.id).filter(t=>t.tipo==='retirada'), aceito=ts.find(t=>t.aceito_em), pend=ts.find(t=>termoPendente(t)), ult=ts.find(t=>!t.cancelado&&!t.aceito_em);
+  let h='';
+  if(aceito){ const cor=aceito.cpf_confere===0?'var(--amber)':'var(--green)';
+    h+=`<div class="note" style="white-space:normal;margin-top:8px;border-color:${cor}"><b style="color:${cor}">✅ Retirada autorizada pelo cliente</b>
+      <div class="s" style="margin-top:4px">${esc(aceito.nome||'')} · ${quandoBR(aceito.aceito_em)}${aceito.tem_fotos?' · com fotos':' · fotos apagadas'}</div>
+      ${aceito.cpf_confere===0?'<div class="s" style="color:var(--amber);margin-top:4px">⚠️ O CPF digitado é diferente do cadastro. Confira quem aceitou.</div>':''}
+      <div class="form-actions" style="margin-top:6px"><button class="btn sm" onclick='abrirTermo("${aceito.id}")'>Ver comprovante</button>${!aceito.visto?`<button class="btn sm ghost" onclick='marcarTermoVisto("${o.id}")'>Ok, visto</button>`:''}</div></div>`; }
+  const aviso=pend?`Termo de retirada enviado ${quandoBR(pend.criado)} · aguardando o cliente`:ult?'O link do termo de retirada venceu':'';
+  h+=`<div class="form-actions" style="margin-top:8px;align-items:center"><button class="btn sm ghost" onclick='abrirEnvioTermo("${o.id}","retirada")'>🚗 Termo de retirada do veículo</button>
+    ${pend?`<button class="btn sm ghost" onclick='cancelarTermo("${pend.id}")'>Cancelar link</button>`:''}${aviso?`<span class="hint" style="margin:0">${aviso}</span>`:''}</div>`;
+  return h; }
+function situacaoRetiradaPadrao(st){ return {rejeitado:'O cliente não autorizou o orçamento. Os reparos do orçamento não foram feitos.',aguardando:'O orçamento ainda não foi autorizado. Os reparos não foram feitos.',
+  andamento:'O cliente pediu a retirada do veículo antes da conclusão do serviço.',liberado:'Os serviços autorizados foram concluídos.',executado:'Os serviços autorizados foram concluídos.'}[st]||''; }
+function dadosRetirada(){ const como=val('rt_como'); return {tipo:'retirada',situacao:val('rt_sit'),como:como==='outro'?val('rt_como_outro'):como,quem:val('rt_quem'),valores:val('rt_val'),obs:val('rt_obs')}; }
 async function termoPost(acao,corpo){ const r=await fetch(API+'/'+acao,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)}); const d=await r.json().catch(()=>({})); if(!r.ok||d.error) throw new Error(d.error||('http '+r.status)); return d; }
-async function abrirEnvioTermo(oid){ const o=getOS(oid); if(!o) return;
+async function abrirEnvioTermo(oid,tipo){ const o=getOS(oid); if(!o) return;
+  if(tipo==='retirada'){ const v=getVeiculo(o.veiculo_id), c=v?getCliente(v.cliente_id):null;
+    openModal(`<h3>Termo de retirada do veículo</h3>
+    <div class="note" style="white-space:normal">Duas formas: <b>imprimir</b> para assinar no balcão, ou <b>mandar o link</b> para o cliente autorizar a distância (nome, CPF e 3 fotos, igual ao termo de serviço). O termo sai no nome de <b>${esc((c&&c.nome)||'cliente')}</b>, titular do cadastro.</div>
+    <div class="field"><label>Situação do serviço</label><textarea id="rt_sit" rows="2" maxlength="1500">${esc(situacaoRetiradaPadrao(osStatus(o)))}</textarea></div>
+    <div class="field"><label>Como o veículo sai</label><select id="rt_como" onchange="document.getElementById('rt_como_outro').hidden=this.value!=='outro'"><option>De guincho (reboque), providenciado pelo cliente.</option><option>De guincho (reboque), providenciado pela oficina.</option><option>Dirigindo.</option><option value="outro">Outro (escrever)</option></select>
+      <input id="rt_como_outro" maxlength="300" placeholder="Como o veículo sai" hidden style="margin-top:6px"></div>
+    <div class="field"><label>Quem vai retirar (nome e documento, se não for o titular)</label><input id="rt_quem" maxlength="300" placeholder="Ex.: marido, João da Silva, CPF 000.000.000-00 · ou guincho da empresa X"></div>
+    <div class="field"><label>Valores a pagar na retirada</label><input id="rt_val" maxlength="500" value="Nenhum valor a pagar."></div>
+    <div class="field"><label>Observações (opcional)</label><textarea id="rt_obs" rows="2" maxlength="1500" placeholder="Ex.: carro sai desmontado; peças retiradas vão no porta-malas"></textarea></div>
+    <div class="hint" style="margin:0 0 8px">Os defeitos que o mecânico anotou entram sozinhos no termo.</div>
+    <div id="tm_previa"></div>
+    <div class="form-actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn ghost" onclick='previaTermo("${oid}","retirada")'>Ver como fica</button><button class="btn ghost" onclick='imprimirRetirada("${oid}")'>🖨️ Imprimir para assinar</button><button class="btn gold" id="tm_env" onclick='enviarTermo("${oid}","retirada")'>📲 Enviar pelo WhatsApp</button></div>`); return; }
   openModal(`<h3>Mandar termo de serviço</h3>
     <div class="note" style="white-space:normal">O cliente recebe um link, lê o termo, digita nome e CPF e tira 3 fotos: segurando o documento, frente e verso.</div>
     <div class="field"><label>Prazo combinado (opcional)</label><input id="tm_prazo" maxlength="200" placeholder="Ex.: pronto na sexta, 05/12, à tarde"></div>
@@ -379,23 +409,36 @@ async function abrirEnvioTermo(oid){ const o=getOS(oid); if(!o) return;
     <div id="tm_previa"></div>
     <div class="form-actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn ghost" onclick='previaTermo("${oid}")'>Ver como fica</button><button class="btn gold" id="tm_env" onclick='enviarTermo("${oid}")'>📲 Enviar pelo WhatsApp</button></div>`); }
 async function termoSincronizar(){ if(syncAgendado){ clearTimeout(syncTimer); await enviarMudancas(); } } // o servidor precisa da OS como está na tela
-async function previaTermo(oid){ const box=document.getElementById('tm_previa'); if(!box) return; box.innerHTML='<div class="note">Montando o texto…</div>';
-  try{ await termoSincronizar(); const d=await termoPost('termo_previa',{ordem_id:oid,prazo:val('tm_prazo'),obs:val('tm_obs')});
+async function previaTermo(oid,tipo){ const box=document.getElementById('tm_previa'); if(!box) return; box.innerHTML='<div class="note">Montando o texto…</div>';
+  try{ await termoSincronizar(); const d=await termoPost('termo_previa',tipo==='retirada'?{ordem_id:oid,...dadosRetirada()}:{ordem_id:oid,prazo:val('tm_prazo'),obs:val('tm_obs')});
     box.innerHTML=`<div class="note" style="white-space:pre-wrap;max-height:320px;overflow:auto">${esc(d.texto)}</div>`; }
   catch(e){ box.innerHTML=''; avisar(e.message,{tipo:'erro',titulo:'Termo de serviço'}); } }
-async function enviarTermo(oid){ const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
-  const bt=document.getElementById('tm_env'); if(bt) bt.disabled=true; const prazo=val('tm_prazo'), obs=val('tm_obs'); let d;
-  try{ await termoSincronizar(); d=await termoPost('termo_enviar',{ordem_id:oid,prazo,obs}); }
+async function enviarTermo(oid,tipo){ const ret=tipo==='retirada'; const o=getOS(oid); if(!o) return; const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null;
+  const bt=document.getElementById('tm_env'); if(bt) bt.disabled=true; const corpo=ret?{ordem_id:oid,...dadosRetirada()}:{ordem_id:oid,prazo:val('tm_prazo'),obs:val('tm_obs')}; let d;
+  try{ await termoSincronizar(); d=await termoPost('termo_enviar',corpo); }
   catch(e){ if(bt) bt.disabled=false; avisar(e.message,{tipo:'erro',titulo:'Não deu para gerar o termo'}); return; }
   closeModal();
   const emp=await carregarEmpresaCfg().catch(()=>null); const oficina=(emp&&(emp.fantasia||emp.razao))||'oficina';
   const nome=String((c&&c.nome)||'').split(' ')[0]; const carro=v?nomeVeiculo(v):'seu carro';
-  const msg=`Olá${nome?' '+nome:''}! Aqui é da *${oficina}*. Segue o termo do serviço do ${carro}.\n\nLeia com calma e confirme por aqui: ${d.url}\n\nTenha um documento com foto em mãos (RG ou CNH). O link vale 7 dias. Qualquer dúvida é só responder esta mensagem.`;
+  const msg=ret?`Olá${nome?' '+nome:''}! Aqui é da *${oficina}*. Segue o termo de retirada do ${carro}.\n\nLeia com calma e autorize por aqui: ${d.url}\n\nTenha um documento com foto em mãos (RG ou CNH). O link vale 7 dias. Qualquer dúvida é só responder esta mensagem.`:`Olá${nome?' '+nome:''}! Aqui é da *${oficina}*. Segue o termo do serviço do ${carro}.\n\nLeia com calma e confirme por aqui: ${d.url}\n\nTenha um documento com foto em mãos (RG ou CNH). O link vale 7 dias. Qualquer dúvida é só responder esta mensagem.`;
   const n=zapDoCliente(c);
-  logAcao('Mandou termo de serviço', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||'');
+  logAcao(ret?'Mandou termo de retirada':'Mandou termo de serviço', o.codigo?('OS '+o.codigo):'OS', (c&&c.nome)||'');
   if(n) window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank');
   pedirTexto(n?'O WhatsApp foi aberto com a mensagem. Este link aparece só agora; se precisar, copie.':'Cliente sem WhatsApp cadastrado. Copie o link e mande por outro meio. Ele aparece só agora.',{titulo:'Link do termo',valor:d.url,somenteLeitura:true});
   sincronizar(); }
+// Impresso para assinar no balcão: o mesmo texto do link, com espaço para as assinaturas.
+async function imprimirRetirada(oid){ const o=getOS(oid); if(!o) return; const w=window.open('','_blank'); if(!w){ toast('Permita pop-ups para imprimir'); return; }
+  w.document.write('<p style="font-family:sans-serif">Montando o termo…</p>'); let d;
+  try{ await termoSincronizar(); d=await termoPost('termo_previa',{ordem_id:oid,...dadosRetirada()}); }
+  catch(e){ w.close(); avisar(e.message,{tipo:'erro',titulo:'Termo de retirada'}); return; }
+  const linha=(t)=>`<div style="flex:1;min-width:0;text-align:center"><div style="border-top:1px solid #111;padding-top:6px"><b>${t}</b></div><div style="margin-top:14px;text-align:left">Nome: ______________________________</div><div style="margin-top:10px;text-align:left">CPF: _______________________________</div></div>`;
+  const corpo=d.texto.replace(/\n\n8\. MEUS DADOS E FOTOS[\s\S]*?(?=\n\nDeclaro)/,'').replace('Declaro que li','Declaro que li');
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Termo de retirada ${esc(o.codigo||'')}</title><style>${FICHA_CSS}</style></head><body>
+    <div style="white-space:pre-wrap;line-height:1.45">${esc(corpo)}</div>
+    <div style="margin-top:22px">Local e data: _________________________, ____ / ____ / ________</div>
+    <div style="display:flex;gap:40px;margin-top:60px;break-inside:avoid;page-break-inside:avoid">${linha('Assinatura do cliente ou de quem retira')}${linha('Assinatura da oficina')}</div></body></html>`); w.document.close();
+  logAcao('Imprimiu termo de retirada', o.codigo?('OS '+o.codigo):'OS', '');
+  w.onload=()=>{ w.focus(); w.print(); }; setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} },500); }
 async function cancelarTermo(id){ if(!await perguntar('O cliente não vai mais conseguir aceitar por este link. Cancelar?',{titulo:'Cancelar link do termo',sim:'Cancelar link',perigo:true})) return;
   try{ await termoPost('termo_cancelar',{id}); (state.termos||[]).forEach(t=>{ if(t.id===id) t.cancelado=Date.now(); }); refreshAtual(); toast('Link cancelado'); }
   catch(e){ avisar(e.message,{tipo:'erro',titulo:'Termo de serviço'}); sincronizar(); } }
@@ -407,7 +450,7 @@ function alertaTermos(){ if(!podeMandarOrcamento()) return '';
   if(!novos.length&&!velhos.length) return '';
   return `<div class="alert-lib" style="border-color:var(--green)"><div class="al-head" style="color:var(--green)">📝 Termo de serviço</div>`+
     novos.slice(0,6).map(t=>{ const o=getOS(t.ordem_id), v=o?getVeiculo(o.veiculo_id):null;
-      return `<div class="al-row" onclick='go("os","${t.ordem_id}")'><div><div class="t">✅ Aceitou · ${esc(v?nomeVeiculo(v):'OS')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${esc(t.nome||'')} · ${quandoBR(t.aceito_em)}${t.cpf_confere===0?' · ⚠️ CPF diferente do cadastro':''}</div></div><span class="al-go">Ver ›</span></div>`; }).join('')+
+      return `<div class="al-row" onclick='go("os","${t.ordem_id}")'><div><div class="t">✅ ${t.tipo==='retirada'?'Autorizou a retirada':'Aceitou'} · ${esc(v?nomeVeiculo(v):'OS')}${v&&v.placa?' · '+esc(v.placa):''}</div><div class="s">${esc(t.nome||'')} · ${quandoBR(t.aceito_em)}${t.cpf_confere===0?' · ⚠️ CPF diferente do cadastro':''}</div></div><span class="al-go">Ver ›</span></div>`; }).join('')+
     velhos.slice(0,6).map(t=>`<div class="al-row" onclick='abrirTermo("${t.id}")'><div><div class="t">🗓️ Fotos guardadas há mais de 5 anos</div><div class="s">${esc(t.nome||'')} · decida se apaga</div></div><span class="al-go">Ver ›</span></div>`).join('')+'</div>'; }
 let termoAberto=null;
 async function abrirTermo(id){ openModal('<div class="note">Abrindo o comprovante…</div>');
@@ -417,7 +460,7 @@ async function abrirTermo(id){ openModal('<div class="note">Abrindo o comprovant
   const fotos=t.fotos.length?(ehAdmin()?`<div style="display:flex;gap:8px;flex-wrap:wrap">${t.fotos.map(f=>`<div style="text-align:center"><img src="${termoFotoUrl(t.id,f.qual)}" alt="${nomes[f.qual]}" style="width:140px;height:140px;object-fit:contain;background:#000;border-radius:8px;cursor:pointer" onclick='window.open("${termoFotoUrl(t.id,f.qual)}","_blank")'><div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px">${nomes[f.qual]}</div></div>`).join('')}</div>`
       :'<div class="hint">🔒 As 3 fotos estão guardadas. Só o administrador abre.</div>')
     :`<div class="hint">${t.fotos_apagadas_em?'Fotos apagadas em '+quandoBR(t.fotos_apagadas_em)+' por '+esc(t.fotos_apagadas_por||'')+'.':'Sem fotos.'}</div>`;
-  openModal(`<h3>Comprovante do termo${t.codigo?' · OS '+esc(t.codigo):''}</h3>
+  openModal(`<h3>Comprovante do ${t.tipo==='retirada'?'termo de retirada':'termo'}${t.codigo?' · OS '+esc(t.codigo):''}</h3>
     <div class="panel"><div class="kv">${termoDados(t).map(([k,v])=>`<span class="k">${k}</span><span class="v" style="min-width:0;overflow-wrap:anywhere">${esc(v)}</span>`).join('')}</div></div>
     <div class="section-label">Fotos</div>${fotos}
     <div class="section-label">Texto que o cliente aceitou</div><div class="note" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(t.texto)}</div>
@@ -425,7 +468,7 @@ async function abrirTermo(id){ openModal('<div class="note">Abrindo o comprovant
 function termoFotoUrl(id,qual){ return location.origin+API+'/termo_foto?id='+encodeURIComponent(id)+'&qual='+qual; }
 function termoCpf(c){ const d=String(c||''); return d.length===11?d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9):d; }
 function termoDados(t){ return [['Aceito por',t.nome||''],['CPF',termoCpf(t.cpf)+(t.cpf_confere===1?' (igual ao cadastro)':t.cpf_confere===0?' (DIFERENTE do cadastro)':' (cadastro sem CPF para comparar)')],
-  ['Data e hora',new Date(t.aceito_em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (horário de Brasília)'],['Valor',moneyFmt(t.total)],['Internet (IP)',t.ip||'não informado'],['Aparelho',t.aparelho||''],
+  ['Data e hora',new Date(t.aceito_em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (horário de Brasília)'],...(t.tipo==='retirada'?[['Tipo','Termo de retirada do veículo']]:[['Valor',moneyFmt(t.total)]]),['Internet (IP)',t.ip||'não informado'],['Aparelho',t.aparelho||''],
   ['Link enviado por',(t.criado_por_nome||'')+' em '+quandoBR(t.criado)],['Código do texto',t.texto_hash],['Conferência',t.integro?'O texto é o mesmo que o cliente aceitou':'ATENÇÃO: o texto foi alterado depois do aceite']]; }
 function imprimirTermo(){ const t=termoAberto; if(!t) return; const w=window.open('','_blank'); if(!w){ toast('Permita pop-ups para imprimir'); return; }
   const nomes={selfie:'Segurando o documento',frente:'Documento: frente',verso:'Documento: verso'};
