@@ -109,7 +109,7 @@ function migrarV1toV2shape(v1){
 }
 /* ---------- Camada de dados: nuvem (D1) com cache local ---------- */
 const API='/gestao/api';
-const APP_VERSAO='2026-12-07.1';
+const APP_VERSAO='2026-12-07.2';
 function atualizarApp(){ try{ if(window.caches&&caches.keys) caches.keys().then(ks=>ks.filter(k=>!k.startsWith('cliente-3m-')).forEach(k=>caches.delete(k))); }catch(e){}
   try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs=>rs.filter(r=>!r.scope.endsWith('/cliente/')).forEach(r=>r.unregister())); }catch(e){}
   const base=location.href.split('?')[0].split('#')[0];
@@ -1343,15 +1343,14 @@ function secaoFichaHTML(vid,tipo,osId){
 }
 // Observação geral (compromisso ou ciência do cliente): sai na OS impressa. A obs_admin é interna e nunca sai.
 function obsGeralImpressa(o){ const t=String(o.obs_geral||'').trim(); return t?`<h3>Observação geral</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #d9d9d9;border-radius:8px;padding:8px 10px">${esc(t)}</div>`:''; }
+// Pagamentos na OS do cliente: forma, data e valor pago. A taxa do cartão é interna (fica no Caixa e na tela da OS).
 function secaoPagamentosFicha(o){
   const pgs=pagamentosOS(o.id); if(!pgs.length) return '';
   const pago=pagoOS(o.id); const rest=restanteOS(o);
-  const totalTaxa=pgs.reduce((s,m)=>s+(Number(m.taxa)||0),0);
   const linhas=pgs.map(m=>{ const cartao=m.forma==='cartao';
-    return `<tr><td>${formaLabel(m.forma)}${cartao&&m.parcelas>1?(' '+m.parcelas+'x'):''} — ${fmtBR(parseISO(m.data))}</td><td style="text-align:right">${moneyFmt(m.valor)}${cartao&&m.taxa?(' <span style="color:#c00">(desconto cartão '+moneyFmt(m.taxa)+')</span>'):''}</td></tr>`; }).join('');
+    return `<tr><td>${formaLabel(m.forma)}${cartao&&m.parcelas>1?(' '+m.parcelas+'x'):''} — ${fmtBR(parseISO(m.data))}</td><td style="text-align:right">${moneyFmt(m.valor)}</td></tr>`; }).join('');
   return `<h3>Pagamentos</h3><table>${linhas}</table>
     <div class="kv" style="margin-top:6px"><b>Pago:</b> ${moneyFmt(pago)}</div>
-    ${totalTaxa>0?`<div class="kv"><b>Desconto de cartão (taxas):</b> ${moneyFmt(totalTaxa)}</div><div class="kv"><b>Líquido recebido:</b> ${moneyFmt(pago-totalTaxa)}</div>`:''}
     ${rest>0?`<div class="kv"><b>Restante:</b> ${moneyFmt(rest)}</div>`:''}`;
 }
 // Espaço para assinar a OS impressa: cliente e empresa, lado a lado, sem quebrar entre duas folhas.
