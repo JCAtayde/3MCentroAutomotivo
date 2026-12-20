@@ -38,3 +38,11 @@ test('Linha de inclusão: Enter chama a inclusão', () => {
   const g = carregar(['ENTER_INCLUI']);
   assert.match(g.ENTER_INCLUI('adicionarItemOS("o1")'), /event\.key==="Enter".*adicionarItemOS\("o1"\)/);
 });
+
+test('Peças: margem sobre a venda e % acima do custo (exemplo da OS: venda 780, custo 503,53)', () => {
+  const g = carregar(['r2', 'pecasTotal', 'pecasCusto', 'markupPecasOS', 'margemPecasOS']);
+  const o = { itens: [{ qtde: 1, valor: 780, custo: 503.53 }] };
+  assert.equal(g.margemPecasOS(o), 35);   // 276,47 ÷ 780
+  assert.equal(g.markupPecasOS(o), 55);   // 276,47 ÷ 503,53
+  assert.equal(g.margemPecasOS({ itens: [{ qtde: 1, valor: 100, custo: 0 }] }), 0);
+});
