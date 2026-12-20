@@ -149,10 +149,13 @@ function diffTabela(antes, agora){
 async function enviarMudancas(){
   if(syncing){ syncPend=true; return; }
   syncAgendado=false; syncing=true; setSync('sync');
+  // Foto do que vai subir, tirada ANTES de esperar o servidor: o que a pessoa mudar enquanto a gravação vai
+  // fica fora da foto e sobe na próxima rodada (antes, a foto era tirada no fim e essa mudança nunca subia).
+  const foto=deepCopy(state);
   try{
     const avisos=[]; let mudouDeFora=false;
     for(const t of ['clientes','veiculos','ordens','regras','usuarios','mecanicos','caixa','pecas','fornecedores']){
-      const d=diffTabela(lastSnapshot[t], state[t]);
+      const d=diffTabela(lastSnapshot[t], foto[t]);
       if(d.up.length){
         // Junto vai como a linha estava quando este aparelho a recebeu (_base): se outro aparelho gravou
         // no meio tempo, o servidor junta campo a campo em vez de regravar tudo por cima.
@@ -160,12 +163,13 @@ async function enviarMudancas(){
         const enviados=d.up.map(r=>deepCopy(r));
         const resp=await apiPost('upsert',{table:t,rows:enviados.map(r=>base[r.id]?{...r,_base:base[r.id]}:r)});
         if(aplicarRespostaUpsert(t,resp,enviados)) mudouDeFora=true;
+        aplicarRespostaNaFoto(foto,t,resp);
         (resp&&resp.conflitos||[]).forEach(c=>avisos.push(c));
       }
       if(d.del.length) await apiPost('delete',{table:t,ids:d.del});
     }
-    if(JSON.stringify(lastSnapshot.config)!==JSON.stringify(state.config)) await apiPost('config',{config:state.config});
-    lastSnapshot=deepCopy(state); setSync('ok');
+    if(JSON.stringify(lastSnapshot.config)!==JSON.stringify(foto.config)) await apiPost('config',{config:foto.config});
+    lastSnapshot=foto; setSync('ok');
     if(mudouDeFora) atualizarTelaSeLivre();
     if(avisos.length) avisarConflitos(avisos);
   }catch(e){ setSync('erro'); }
@@ -182,6 +186,10 @@ function aplicarRespostaUpsert(t,resp,enviados){ if(!resp) return false; let mud
     if(t==='ordens') normOrdem(r); else if(t==='clientes') normCliente(r); else if(t==='veiculos') normVeiculo(r); });
   if(mudou) cacheSave();
   return mudou; }
+/* A foto enviada passa a ser "o que o servidor tem": recebe a versão nova e os campos que ficaram com o valor de outro aparelho. */
+function aplicarRespostaNaFoto(foto,t,resp){ if(!resp) return;
+  Object.entries(resp.versoes||{}).forEach(([id,v])=>{ const r=(foto[t]||[]).find(x=>x.id===id); if(r) r.versao=v; });
+  Object.entries(resp.doServidor||{}).forEach(([id,campos])=>{ const r=(foto[t]||[]).find(x=>x.id===id); if(r) Object.assign(r,campos); }); }
 /* Atualiza a tela com o que veio de outro aparelho, mas não enquanto a pessoa digita ou está com uma janela aberta. */
 function atualizarTelaSeLivre(){ const a=document.activeElement; const digitando=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable);
   const janela=document.getElementById('overlay'); const aberta=janela&&janela.classList.contains('open');
