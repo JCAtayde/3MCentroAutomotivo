@@ -572,3 +572,18 @@
   .ia-sug{display:flex;gap:10px;align-items:flex-start;cursor:pointer} .ia-sug input{width:20px;height:20px;flex:none;margin-top:2px}
   .ia-sug:has(input:checked){border-color:#2fa866}
   .ia-cab{display:block;font-size:var(--fs-xs);opacity:.65;margin-bottom:2px} .ia-nada{opacity:.6} .ia-av{display:block;margin-top:5px;font-size:var(--fs-xs);color:#f0b429}
+
+  /* OS em 3 abas: entrada e diagnóstico · peças necessárias (só oficina) · orçamento */
+  .os-abas{display:flex; gap:6px; margin:16px 0 4px; overflow-x:auto; scrollbar-width:none; border-bottom:1px solid var(--line2); padding-bottom:8px}
+  .os-abas::-webkit-scrollbar{display:none}
+  .os-abas button{flex:1 0 auto; white-space:nowrap; padding:9px 12px; border-radius:10px; border:1px solid var(--line2); background:var(--panel); color:var(--txt); font-size:var(--fs-sm); font-weight:700; cursor:pointer}
+  .os-abas button.on{background:var(--gold); color:#14161A; border-color:var(--gold)}
+  .os-aba[hidden]{display:none}
+  /* Linha de inclusão: Enter ou ✓ inclui e a linha volta vazia para a próxima */
+  .item-entrada{display:flex; gap:6px; align-items:center; border:1px dashed var(--line2); border-radius:11px; padding:8px; background:var(--bg2)}
+  .item-entrada input{flex:1 1 140px; min-width:0; padding:10px 11px; font-size:var(--fs-md); background:var(--panel)}
+  .item-entrada .ie-qtd{flex:0 0 64px}
+  .item-entrada .ie-val{flex:0 1 110px}
+  .item-entrada .ie-ok{flex:none; min-width:44px; font-size:var(--fs-md)}
+  @media (max-width:560px){ .item-entrada-orc{flex-wrap:wrap} .item-entrada-orc input:first-child{flex:1 1 100%} }
+  @media (max-width:560px){ .os-abas .aba-x{display:none} .os-abas button{padding:9px 8px} .item-entrada-orc .ie-val{flex:1 1 70px} }
