@@ -15,14 +15,14 @@
 
 // Mesmas listas e perfis padrão de gestao/index.html (FLAGS_TELAS, FLAGS_ACOES, FLAGS_MIDIA, PERFIS_PADRAO).
 // scripts/testes/permissoes.test.mjs falha se os dois lados ficarem diferentes.
-export const TODAS_FLAGS = ['painel', 'ordens', 'clientes', 'veiculos', 'financeiro', 'saldos', 'fornecedores', 'boletos', 'regras', 'config', 'acessos', 'folha', 'auditoria',
-  'editar', 'excluir', 'valores', 'liberar', 'receber', 'relatorios', 'ver_comissao', 'reabrir', 'importar', 'melhorar_ia',
+export const TODAS_FLAGS = ['painel', 'ordens', 'clientes', 'veiculos', 'financeiro', 'saldos', 'fornecedores', 'fiscal', 'boletos', 'regras', 'config', 'acessos', 'folha', 'auditoria',
+  'editar', 'excluir', 'valores', 'liberar', 'receber', 'relatorios', 'ver_comissao', 'reabrir', 'importar', 'melhorar_ia', 'emitir_nota',
   'midia_entrada', 'midia_problemas', 'modo_mec'];
 const flagsAll = (v) => Object.fromEntries(TODAS_FLAGS.map(k => [k, v]));
 export const PERFIS_PADRAO = [
   { id: 'mecanico', flags: Object.assign(flagsAll(false), { ordens: true, editar: true, liberar: true, midia_entrada: true, midia_problemas: true, modo_mec: true }) },
-  { id: 'atendente', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, fornecedores: true, boletos: true, regras: true, editar: true, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, melhorar_ia: true }) },
-  { id: 'gestor', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, saldos: true, fornecedores: true, boletos: true, regras: true, editar: true, excluir: false, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, reabrir: true, auditoria: true, importar: true, melhorar_ia: true }) },
+  { id: 'atendente', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, fornecedores: true, boletos: true, regras: true, editar: true, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, melhorar_ia: true , emitir_nota: true}) },
+  { id: 'gestor', flags: Object.assign(flagsAll(false), { ver_comissao: true, painel: true, ordens: true, clientes: true, veiculos: true, financeiro: true, saldos: true, fornecedores: true, fiscal: true, boletos: true, regras: true, editar: true, excluir: false, valores: true, liberar: true, receber: true, midia_entrada: true, midia_problemas: true, folha: true, relatorios: true, reabrir: true, auditoria: true, importar: true, melhorar_ia: true , emitir_nota: true}) },
   { id: 'admin', flags: flagsAll(true) },
 ];
 
@@ -59,7 +59,7 @@ export function permissoes(usuario, perfis, mecanicos = []) {
   }
   const flags = { ...((perf && perf.flags) || {}) };
   // Permissão nova: perfil gravado antes dela existir segue o padrão (atendente e gestor usam), até o administrador marcar ou desmarcar.
-  if (perf && flags.melhorar_ia === undefined) flags.melhorar_ia = PERFIS_PADRAO.some(p => p.id === perf.id && p.flags.melhorar_ia);
+  if (perf) ['melhorar_ia', 'fiscal', 'emitir_nota'].forEach(k => { if (flags[k] === undefined) flags[k] = PERFIS_PADRAO.some(p => p.id === perf.id && p.flags[k]); });
   // ehMecRestrito(): modo mecânico ou ligado a um mecânico, sem ser gestor (gestor = vê saldos). Na dúvida, fecha.
   const restrito = !flags.saldos && (!!flags.modo_mec || !!mecanicoId);
   // semDados: o mecânico de verdade, que não vê valores nem recebe. Esse não recebe caixa, salários, custos
@@ -86,6 +86,9 @@ export function filtrarEstado(dados, perm, usuarioId) {
   if (perm.admin || !perm.semDados) {
     // Usuários: só o administrador vê e-mail e pedidos de senha dos outros.
     if (!perm.admin) dados.usuarios = (dados.usuarios || []).map(u => (u.id === usuarioId ? u : { ...u, email: '', reset: '', senha_fraca: null }));
+    // Movimentação financeira: sem permissão de financeiro, saldos, boletos ou folha, recebe só os pagamentos das OS
+    // (para lançar e ver o adiantamento/recebimento na própria OS). Antes a tela escondia, mas o caixa inteiro vinha.
+    if (!perm.admin && !veCaixaInteiro(perm)) dados.caixa = (dados.caixa || []).filter(m => m && m.ordem_id);
     return dados;
   }
   const mid = perm.mecanicoId;
@@ -165,3 +168,10 @@ export async function permissoesDoUsuario(DB, usuario) {
   return permissoes(usuario, perfisDe(pj && pj.valor), mec.results || []);
 }
 
+
+// Rotas do fiscal que mostram ou mexem na configuração fiscal (as que mudam empresa, ambiente e certificado já são só do administrador).
+// Emitir, cancelar e devolver nota de verdade: permissão "Emitir e cancelar nota fiscal".
+export const ROTAS_EMITIR_NOTA = ['emitir', 'nfse_emitir', 'cancelar_nota', 'nfse_cancelar', 'devolver'];
+export const precisaPermFiscal = (metodo, acao) => (acao === 'certificado' && metodo === 'GET') || (acao === 'regra' && metodo === 'POST');
+
+export const veCaixaInteiro = (perm) => !!(perm.admin || perm.flags.financeiro || perm.flags.saldos || perm.flags.boletos || perm.flags.folha);

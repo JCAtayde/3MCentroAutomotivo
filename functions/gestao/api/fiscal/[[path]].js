@@ -71,7 +71,7 @@
  */
 
 import { EMPRESA_PADRAO, COD_UF, carregarEmpresa, salvarEmpresa, emitenteNFe } from '../../../_lib/empresa.js';
-import { permissoesDoUsuario } from '../../../_lib/permissoes.js';
+import { permissoesDoUsuario, precisaPermFiscal, ROTAS_EMITIR_NOTA } from '../../../_lib/permissoes.js';
 import { umaVez, coluna } from '../../../_lib/esquema.js';
 import { listarReceber, decidirReceber, podeReceberNota } from '../../../_lib/contas-receber.js';
 import { listarContasNota, decidirContaNota, contarParaConferir, podeContaNota } from '../../../_lib/contas-nota.js';
@@ -1270,6 +1270,9 @@ export async function onRequest(context) {
     // Notas, compras e custos: o mecânico não acessa (a tela dele também não mostra). A busca automática segue.
     const perm = await permissoesDoUsuario(DB, context.data.usuario);
     if (perm.semDados) return jsonResp({ error: 'Sem permissão para a parte fiscal.' }, 403);
+    // Configuração fiscal e certificado: só com a permissão "Fiscal". Emitir nota pela OS, notas de compra e estoque seguem abertos.
+    if (precisaPermFiscal(request.method, acao) && !perm.admin && !perm.flags.fiscal) return jsonResp({ error: 'Sem a permissão "Fiscal".' }, 403);
+    if (request.method === 'POST' && ROTAS_EMITIR_NOTA.includes(acao) && !perm.admin && !perm.flags.emitir_nota) return jsonResp({ error: 'Sem a permissão para emitir ou cancelar nota fiscal.' }, 403);
 
     if (request.method === 'GET' && acao === 'notas') {
       const [notas, itens, dest, ctl] = await Promise.all([
