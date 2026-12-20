@@ -5225,14 +5225,16 @@ function cxFiltrar(){ cxDe=val('cxDe')||''; cxAte=val('cxAte')||''; const de=cxD
   const movs=caixaPeriodo(de,ate).sort((a,b)=>dataCaixa(b).localeCompare(dataCaixa(a))||(b.criado||0)-(a.criado||0));
   // Boletos lançados no período que ainda não foram pagos: aparecem na lista, mas fora dos totais.
   const abertos=(state.caixa||[]).filter(m=>boletoAPagar(m)&&(m.data||'')>=de&&(m.data||'')<=ate);
-  const somaForma=(tipo)=>{ const r={pix:0,dinheiro:0,cartao:0}; movs.filter(m=>m.tipo===tipo).forEach(m=>{ r[m.forma]=(r[m.forma]||0)+(tipo==='entrada'?(Number(m.liquido)||Number(m.valor)||0):(Number(m.valor)||0)); }); return r; };
+  const somaForma=(tipo)=>{ const r={pix:0,dinheiro:0,cartao:0}; movs.filter(m=>m.tipo===tipo).forEach(m=>{ const f=m.forma||'outros'; r[f]=(r[f]||0)+(tipo==='entrada'?(Number(m.liquido)||Number(m.valor)||0):(Number(m.valor)||0)); }); return r; };
   const entF=somaForma('entrada'), saiF=somaForma('saida');
   const entBruto=movs.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(Number(m.valor)||0),0);
   const entLiq=movs.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(Number(m.liquido)||Number(m.valor)||0),0);
   const taxas=movs.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(Number(m.taxa)||0),0);
   const saiTot=movs.filter(m=>m.tipo==='saida').reduce((s,m)=>s+(Number(m.valor)||0),0);
   const saldo=entLiq-saiTot;
-  const linhaForma=(r)=>`PIX ${moneyFmt(r.pix||0)} · Dinheiro ${moneyFmt(r.dinheiro||0)} · Cartão ${moneyFmt(r.cartao||0)}`;
+  // Todas as formas: antes só PIX/Dinheiro/Cartão apareciam e o boleto (e o que não tem forma) sumia da conta, embora entrasse no saldo.
+  const linhaForma=(r)=>{ const base=['pix','dinheiro','cartao']; const outras=Object.keys(r).filter(k=>!base.includes(k)&&Math.abs(r[k])>0.004);
+    return [...base,...outras].map(k=>`${k==='outros'?'Outros':formaLabel(k)} ${moneyFmt(r[k]||0)}`).join(' · '); };
   document.getElementById('caixaResumo').innerHTML=`
     <div class="sf-grid" style="margin-bottom:8px">
       <div class="sf-item"><span class="sf-l">▲ Entradas (líq.)</span><b class="sf-v" style="color:var(--green)">${moneyFmt(entLiq)}</b></div>
