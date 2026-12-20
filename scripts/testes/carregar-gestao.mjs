@@ -14,7 +14,8 @@ function trecho(nome) {
   const re = new RegExp(`(^|[\\s;}])(function ${nome}\\s*\\(|const ${nome}\\s*=)`, 'm');
   const m = re.exec(HTML);
   if (!m) throw new Error(`Função ${nome} não encontrada no gestao/index.html`);
-  const ini = m.index + m[1].length;
+  let ini = m.index + m[1].length;
+  if (HTML.slice(ini - 6, ini) === 'async ') ini -= 6; // async function: mantém o async
   // "function nome(" já consumiu o "(" dos parâmetros: a contagem começa em 1.
   let i = HTML.indexOf(m[2], ini) + m[2].length, prof = m[2].startsWith('const') ? 0 : 1, abriu = false;
   const pilha = []; // modos de texto: ' " ` e ${ dentro de template
