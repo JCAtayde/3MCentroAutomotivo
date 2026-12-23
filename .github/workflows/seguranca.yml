@@ -1,0 +1,67 @@
+# Verificações de segurança da 3M (gratuitas). Só LEEM o código: não implantam nada,
+# não usam segredos e não mexem na Cloudflare nem no Fly.io.
+name: seguranca
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 11 * * 1" # toda segunda, 08:00 em Brasília (auditoria periódica)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguranca-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: testes do sistema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/testes/*.test.mjs
+
+  auditoria-dependencias:
+    name: auditoria das dependências (ponte fiscal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: instalar exatamente o package-lock (sem scripts)
+        working-directory: ponte-fiscal
+        run: npm ci --ignore-scripts --no-fund
+      - name: npm audit (falha com vulnerabilidade moderada ou maior)
+        working-directory: ponte-fiscal
+        run: npm audit --audit-level=moderate
+      - name: versão do node-forge
+        working-directory: ponte-fiscal
+        run: npm ls node-forge
+
+  segredos:
+    name: procura de segredos no histórico
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (histórico inteiro, valores ocultos)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            git /repo --redact --no-banner --exit-code 1
