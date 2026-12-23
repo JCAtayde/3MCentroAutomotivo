@@ -18,6 +18,8 @@ function nomeVeiculo(v){ return (v.modelo||'Veículo')+(v.ano?(' '+v.ano):''); }
 function pecasTotal(o){ return r2((o.itens||[]).reduce((s,i)=>s+(Number(i.valor)||0)*(Number(i.qtde)||1),0)); }
 function pecasCusto(o){ return r2((o.itens||[]).reduce((s,i)=>s+(Number(i.custo)||0)*(Number(i.qtde)||1),0)); }
 function markupPecasOS(o){ const c=pecasCusto(o); const v=pecasTotal(o); return c>0?Math.round(((v-c)/c)*100):0; }
+// Margem de lucro sobre a venda das peças: de cada R$ 100 vendidos em peças, quanto sobra depois do custo.
+function margemPecasOS(o){ const c=pecasCusto(o); const v=pecasTotal(o); return (c>0&&v>0)?Math.round(((v-c)/v)*100):0; }
 // Mão de obra terceirizada (alinhamento, retífica…): o cliente paga como serviço, a oficina paga o prestador.
 // Não gera comissão de mecânico e o valor pago sai do lucro da OS.
 function tercCusto(o){ return r2((o.maodeobra||[]).filter(m=>m.terc).reduce((s,m)=>s+(Number(m.custo)||0),0)); }

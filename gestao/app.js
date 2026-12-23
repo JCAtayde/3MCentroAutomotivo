@@ -149,10 +149,13 @@ function diffTabela(antes, agora){
 async function enviarMudancas(){
   if(syncing){ syncPend=true; return; }
   syncAgendado=false; syncing=true; setSync('sync');
+  // Foto do que vai subir, tirada ANTES de esperar o servidor: o que a pessoa mudar enquanto a gravação vai
+  // fica fora da foto e sobe na próxima rodada (antes, a foto era tirada no fim e essa mudança nunca subia).
+  const foto=deepCopy(state);
   try{
     const avisos=[]; let mudouDeFora=false;
     for(const t of ['clientes','veiculos','ordens','regras','usuarios','mecanicos','caixa','pecas','fornecedores']){
-      const d=diffTabela(lastSnapshot[t], state[t]);
+      const d=diffTabela(lastSnapshot[t], foto[t]);
       if(d.up.length){
         // Junto vai como a linha estava quando este aparelho a recebeu (_base): se outro aparelho gravou
         // no meio tempo, o servidor junta campo a campo em vez de regravar tudo por cima.
@@ -160,12 +163,13 @@ async function enviarMudancas(){
         const enviados=d.up.map(r=>deepCopy(r));
         const resp=await apiPost('upsert',{table:t,rows:enviados.map(r=>base[r.id]?{...r,_base:base[r.id]}:r)});
         if(aplicarRespostaUpsert(t,resp,enviados)) mudouDeFora=true;
+        aplicarRespostaNaFoto(foto,t,resp);
         (resp&&resp.conflitos||[]).forEach(c=>avisos.push(c));
       }
       if(d.del.length) await apiPost('delete',{table:t,ids:d.del});
     }
-    if(JSON.stringify(lastSnapshot.config)!==JSON.stringify(state.config)) await apiPost('config',{config:state.config});
-    lastSnapshot=deepCopy(state); setSync('ok');
+    if(JSON.stringify(lastSnapshot.config)!==JSON.stringify(foto.config)) await apiPost('config',{config:foto.config});
+    lastSnapshot=foto; setSync('ok');
     if(mudouDeFora) atualizarTelaSeLivre();
     if(avisos.length) avisarConflitos(avisos);
   }catch(e){ setSync('erro'); }
@@ -182,6 +186,10 @@ function aplicarRespostaUpsert(t,resp,enviados){ if(!resp) return false; let mud
     if(t==='ordens') normOrdem(r); else if(t==='clientes') normCliente(r); else if(t==='veiculos') normVeiculo(r); });
   if(mudou) cacheSave();
   return mudou; }
+/* A foto enviada passa a ser "o que o servidor tem": recebe a versão nova e os campos que ficaram com o valor de outro aparelho. */
+function aplicarRespostaNaFoto(foto,t,resp){ if(!resp) return;
+  Object.entries(resp.versoes||{}).forEach(([id,v])=>{ const r=(foto[t]||[]).find(x=>x.id===id); if(r) r.versao=v; });
+  Object.entries(resp.doServidor||{}).forEach(([id,campos])=>{ const r=(foto[t]||[]).find(x=>x.id===id); if(r) Object.assign(r,campos); }); }
 /* Atualiza a tela com o que veio de outro aparelho, mas não enquanto a pessoa digita ou está com uma janela aberta. */
 function atualizarTelaSeLivre(){ const a=document.activeElement; const digitando=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable);
   const janela=document.getElementById('overlay'); const aberta=janela&&janela.classList.contains('open');
@@ -1554,9 +1562,6 @@ function renderOsDet(id){
   const v=getVeiculo(o.veiculo_id); const c=v?getCliente(v.cliente_id):null; const st=osStatus(o);
   const mecResp=(state.mecanicos||[]).find(x=>x.id===o.mecanico_id);
   const stBadge=`<span class="badge" style="border-color:${faseCor(st)};color:${faseCor(st)}">${faseLabel(st)}</span>`;
-  const linhaPeca=i=>{ const q=Number(i.qtde)||1; const sub=(Number(i.valor)||0)*q;
-    return `<div class="row"><div class="main"><div class="t">${esc(i.nome)}${(i.regra_id||regraPorNome(i.nome))?' <span class="badge prev">gera retorno</span>':''}</div>
-      <div class="s">${q} × ${i.valor?moneyFmt(i.valor):'—'}</div>${custoPecaOS(i)}</div><span class="valor-tag">${moneyFmt(sub)}</span></div>`; };
 
   // Cabeçalho comum
   let head=`<div class="det-head"><h2>OS · ${(st==='agendamento'||st==='faltou')?(o.agenda_data?fmtBR(parseISO(o.agenda_data)):'Agendamento'):fmtBR(parseISO(o.data))}</h2>
@@ -1567,7 +1572,7 @@ function renderOsDet(id){
       <span class="k">Veículo</span><span class="v link" onclick='go("veiculo","${v?.id}")'>${esc(v?nomeVeiculo(v):'—')} · ${esc(v?.placa||'')}</span>
       ${(st==='agendamento'||st==='faltou')?`<span class="k">Agendado para</span><span class="v">${o.agenda_data?fmtBR(parseISO(o.agenda_data)):'—'}${o.agenda_hora?(' às '+o.agenda_hora):''}</span>`:`<span class="k">KM na entrada</span><span class="v">${o.km?nfmt(o.km)+' km':'—'}</span>`}${(st!=='agendamento'&&st!=='faltou')?`<span class="k">Entrada na oficina</span><span class="v">${osEntradaData(o)?fmtBR(parseISO(osEntradaData(o))):'—'}</span>${osSaidaData(o)?`<span class="k">Saída (entregue)</span><span class="v">${fmtBR(parseISO(osSaidaData(o)))}</span>`:''}`:''}
       ${mecResp?`<span class="k">Mecânico</span><span class="v">👨‍🔧 ${esc(mecResp.nome)}</span>`:''}</div></div>
-    <div class="note-label">${(st==='agendamento'||st==='faltou')?'Prévia do serviço / problema':'Reclamação do cliente'}</div><div class="note ${o.reclamacao?'':'empty-note'}">${o.reclamacao?esc(o.reclamacao):'—'}</div>
+    ${(st==='agendamento'||st==='faltou')?`<div class="note-label">Prévia do serviço / problema</div><div class="note ${o.reclamacao?'':'empty-note'}">${o.reclamacao?esc(o.reclamacao):'—'}</div>`:''}
     ${bannerRetorno(o)}
     ${alertaCadastro(o,st)}${bannerRejeicao(o,st)}${bannerRevisao(o)}${bannerFechamento(o,st)}`;
 
@@ -1593,40 +1598,49 @@ function renderOsDet(id){
       <button class="btn gold" onclick='remarcarFaltou("${o.id}")'>🔁 Remarcar</button></div>
     <div class="form-actions"><button class="btn sm ghost" onclick='perderFaltou("${o.id}")'>Encerrar como perdido</button></div>`; return; }
 
-  // Demais fases: peças/mão de obra/totais
+  // Demais fases: a OS em 3 abas. 1) entrada e diagnóstico; 2) peças necessárias (só a oficina); 3) orçamento.
   const editavel = (st==='aguardando'||st==='andamento');
-  let corpo = editavel
+  // Aba 1 — Entrada do veículo e diagnóstico
+  let aba1 = relatoClienteHTML(o);
+  aba1 += editavel
     ? blocoDiagnostico(o)
     : (st==='liberado'&&podeEditarObs()) ? blocoObsLiberado(o)
-    : `<div class="note-label">Observação do mecânico</div><div class="note ${o.obs_mecanico?'':'empty-note'}">${o.obs_mecanico?esc(o.obs_mecanico):'—'}</div>`;
-  corpo += blocoObsGeral(o);
-  corpo += `
-    ${podeMidiaEntrada()?blocoMidias(o,'entrada',podeAddEntrada(o)):''}
-    ${podeMidiaProblemas()?blocoMidias(o,'defeito',podeAddDefeito(o)):''}
-    ${((o.itens||[]).length||editavel)?`<div class="section-label"><span>Peças / produtos</span>${editavel?`<button class="btn sm gold" onclick='openOS("${o.id}")'>➕ Adicionar peça</button>`:''}</div>${(o.itens||[]).length?`<div class="rows">${o.itens.map(linhaPeca).join('')}</div>`:'<div class="note empty-note" style="margin:0">Nenhuma peça lançada ainda. Toque em <b>➕ Adicionar peça</b>.</div>'}`:''}
-    ${(o.maodeobra&&o.maodeobra.length)?`<div class="section-label">Mão de obra</div><div class="rows">${o.maodeobra.map(m=>{ const mec=(state.mecanicos||[]).find(x=>x.id===m.mecanico_id);
-      const quem=m.terc?('🏭 Terceirizado'+(m.prestador?(' · '+esc(m.prestador)):'')+(pode('valores')?(' · 🔒 pago '+moneyFmt(m.custo)+' · lucro '+moneyFmt((Number(m.valor)||0)-(Number(m.custo)||0))):''))
-        :(mec?('👨‍🔧 '+esc(mec.nome)):'<span style=\"color:var(--amber)\">sem mecânico</span>');
-      return `<div class="row"><div class="main"><div class="t">${esc(m.desc||'Mão de obra')}</div><div class="s">${quem}</div></div><span class="valor-tag">${moneyFmt(m.valor)}</span></div>`; }).join('')}</div>`:(editavel?`<div class="section-label"><span>Mão de obra</span><button class="btn sm ghost" onclick='openOS("${o.id}")'>➕ Adicionar</button></div>`:'')}
-    <div class="os-total" style="margin-top:12px"><span class="l">Valor de peças</span><span class="v">${moneyFmt(pecasTotal(o))}</span></div>
-    <div class="os-total"><span class="l">Valor de mão de obra</span><span class="v">${moneyFmt(osMdoTotal(o))}</span></div>
-    <div class="os-total" style="border-top:1px solid var(--line2);margin-top:2px;padding-top:8px"><span class="l"><b>Valor total</b></span><span class="v"><b>${moneyFmt(osTotal(o))}</b></span></div>
-    ${pode('valores')?`<div class="os-lucro-panel"><div class="lp-h">🔒 Visão interna — o cliente não vê isto</div><div class="lp-row"><span>Custo das peças</span><span>${moneyFmt(pecasCusto(o))}</span></div>${tercCusto(o)>0?`<div class="lp-row"><span>Pago a terceiros</span><span>${moneyFmt(tercCusto(o))}</span></div>`:''}<div class="lp-row"><span><b>Lucro da OS</b> (venda − custo das peças${tercCusto(o)>0?' − terceiros':''})</span><span class="lp-big">${moneyFmt(osLucro(o))}</span></div><div class="lp-row" style="color:var(--muted)"><span>Ganho sobre o custo das peças</span><span>${pecasCusto(o)>0?markupPecasOS(o)+'%':'—'}</span></div></div>`:''}`;
+    : `<div class="note-label">Diagnóstico do mecânico</div><div class="note ${o.obs_mecanico?'':'empty-note'}">${o.obs_mecanico?esc(o.obs_mecanico):'—'}</div>`;
+  aba1 += `${podeMidiaEntrada()?blocoMidias(o,'entrada',podeAddEntrada(o)):''}
+    ${podeMidiaProblemas()?blocoMidias(o,'defeito',podeAddDefeito(o)):''}`;
+  // Aba 2 — Peças necessárias (anotação do mecânico; não sai para o cliente)
+  const aba2 = blocoPecasNecessarias(o, editavel);
+  // Aba 3 — Orçamento
+  // Aba 3 — Orçamento, em tabela compacta: cada peça numa linha (produto · qtd · unitário · total).
+  let aba3 = `<div class="section-label"><span>Peças / produtos</span>${editavel?`<button class="btn sm ghost" onclick='openOS("${o.id}")'>✏️ Editar orçamento completo</button>`:''}</div>
+    ${(o.itens||[]).length?tabelaPecasOS(o,editavel):(editavel?'':'<div class="note empty-note" style="margin:0">Nenhuma peça lançada.</div>')}
+    ${editavel?blocoEntradaItemOS(o):''}
+    ${(o.maodeobra&&o.maodeobra.length)?`<div class="section-label"><span>Mão de obra</span>${editavel?`<button class="btn sm ghost" onclick='openOS("${o.id}")'>➕ Adicionar</button>`:''}</div>${tabelaMdoOS(o)}`:(editavel?`<div class="section-label"><span>Mão de obra</span><button class="btn sm ghost" onclick='openOS("${o.id}")'>➕ Adicionar</button></div>`:'')}
+    <div class="orc-totais">
+      <div><span class="l">Peças</span><span class="valor-tag">${moneyFmt(pecasTotal(o))}</span></div>
+      <div><span class="l">Mão de obra</span><span class="valor-tag">${moneyFmt(osMdoTotal(o))}</span></div>
+      <div class="tot"><span class="l">Valor total</span><span class="valor-tag">${moneyFmt(osTotal(o))}</span></div></div>
+    ${pode('valores')?painelLucroOS(o):''}`;
+  aba3 += blocoObsGeral(o);
 
   // Orçamento: imprimir/baixar/enviar (aguardando/andamento/executado)
-  if(v){ corpo+=`<div class="form-actions" style="margin-top:10px">
+  if(v){ aba3+=`<div class="form-actions" style="margin-top:10px">
     <button class="btn sm ghost" onclick='imprimirFicha("${v.id}","os","${o.id}")'>🖨️ Imprimir</button>
     <button class="btn sm ghost" onclick='baixarFicha("${v.id}","os","${o.id}")'>⬇️ Baixar</button>
     <button class="btn sm ghost" onclick='zapFicha("${v.id}","os","${o.id}")'>📲 Enviar</button>
     ${(st==='aguardando'||st==='andamento')?`<button class="btn sm ghost" onclick='avisarMecanico("${o.id}")'>🔧 Avisar mecânico</button>`:''}</div>`; }
 
   // Pagamentos (andamento/executado)
-  if(['aguardando','andamento','liberado','executado'].includes(st)){ corpo+=renderPagamentosOS(o); }
+  if(['aguardando','andamento','liberado','executado'].includes(st)){ aba3+=renderPagamentosOS(o); }
 
   // Notas fiscais: peças (NF-e/NFC-e) e serviço (NFS-e, pelo Ambiente Nacional)
   const podeNota=['andamento','liberado','executado'].includes(st)&&(pode('valores')||ehAdmin());
-  if(podeNota) corpo+=blocoNotasOS(o);
+  if(podeNota) aba3+=blocoNotasOS(o);
 
+  const corpo=abasOSHtml(o,[
+    ['entrada','1 · Entrada|e diagnóstico',(o.midias||[]).length,aba1],
+    ['pecas','2 · Peças|necessárias 🔒',(o.pecas_prev||[]).length,aba2],
+    ['orcamento','3 · Orçamento',(o.itens||[]).length+(o.maodeobra||[]).length,aba3]]);
   box.innerHTML=head+corpo;
   if(podeNota) carregarNotasOS(o.id);
 }
@@ -1636,37 +1650,125 @@ function renderOsDetMecanico(o,mid){
   const meuTotal=minhas.reduce((s,m)=>s+(Number(m.valor)||0),0);
   const verCom=podeVerComissao();
   const pecas=(o.itens||[]).map(i=>`<div class="row"><div class="main"><div class="t">${esc(i.nome)}</div><div class="s">Qtd: ${Number(i.qtde)||1}</div></div></div>`).join('');
-  box.innerHTML=`
+  const ativa=(st==='aguardando'||st==='andamento');
+  const cab=`
     <div class="det-head"><h2>OS · ${st==='agendamento'?(o.agenda_data?fmtBR(parseISO(o.agenda_data)):'Agendamento'):fmtBR(parseISO(o.data))}</h2></div>
     <div class="os-status-bar"><span class="badge" style="border-color:${faseCor(st)};color:${faseCor(st)}">${faseLabel(st)}</span></div>
     <div class="panel" style="margin-top:8px"><div class="kv">
       <span class="k">Cliente</span><span class="v">${esc(c?.nome||'—')}</span>
       <span class="k">Veículo</span><span class="v">${esc(v?nomeVeiculo(v):'—')} · ${esc(v?.placa||'')}</span>
-      ${st==='agendamento'?`<span class="k">Agendado</span><span class="v">${o.agenda_data?fmtBR(parseISO(o.agenda_data)):'—'}${o.agenda_hora?(' às '+o.agenda_hora):''}</span>`:`<span class="k">KM</span><span class="v">${o.km?nfmt(o.km)+' km':'—'}</span>`}</div></div>
-    <div class="note-label">${st==='agendamento'?'Prévia do serviço':'Reclamação / serviço'}</div><div class="note ${o.reclamacao?'':'empty-note'}">${o.reclamacao?esc(o.reclamacao):'—'}</div>
-    ${(st==='aguardando'||st==='andamento')?blocoDiagnostico(o):(o.obs_mecanico?`<div class="note-label">Diagnóstico</div><div class="note">${esc(o.obs_mecanico)}</div>`:'')}
-    ${(st==='aguardando'||st==='andamento')?((podeMidiaEntrada()?blocoMidias(o,'entrada',podeAddEntrada(o)):'')+(podeMidiaProblemas()?blocoMidias(o,'defeito',podeAddDefeito(o)):'')):''}
-    ${pecas?`<div class="section-label">Peças / itens do serviço</div><div class="rows">${pecas}</div>`:''}
+      ${st==='agendamento'?`<span class="k">Agendado</span><span class="v">${o.agenda_data?fmtBR(parseISO(o.agenda_data)):'—'}${o.agenda_hora?(' às '+o.agenda_hora):''}</span>`:`<span class="k">KM</span><span class="v">${o.km?nfmt(o.km)+' km':'—'}</span>`}</div></div>`;
+  if(st==='agendamento'){ box.innerHTML=cab+`<div class="note-label">Prévia do serviço</div><div class="note ${o.reclamacao?'':'empty-note'}">${o.reclamacao?esc(o.reclamacao):'—'}</div>`; return; }
+  const aba1=relatoClienteHTML(o)
+    +(ativa?blocoDiagnostico(o):(o.obs_mecanico?`<div class="note-label">Diagnóstico</div><div class="note">${esc(o.obs_mecanico)}</div>`:''))
+    +(ativa?((podeMidiaEntrada()?blocoMidias(o,'entrada',podeAddEntrada(o)):'')+(podeMidiaProblemas()?blocoMidias(o,'defeito',podeAddDefeito(o)):'')):'');
+  const aba3=`${pecas?`<div class="section-label">Peças / itens do serviço</div><div class="rows">${pecas}</div>`:''}
     <div class="section-label">${verCom?'Sua mão de obra':'Seus serviços nesta OS'}</div>
     ${minhas.length?`<div class="rows">${minhas.map(m=>`<div class="row"><div class="main"><div class="t">${esc(m.desc||'Mão de obra')}</div></div>${verCom?`<span class="valor-tag">${moneyFmt(m.valor)}</span>`:''}</div>`).join('')}</div>
-      ${verCom?`<div class="os-total"><span class="l"><b>Seu total de mão de obra</b></span><span class="v"><b>${moneyFmt(meuTotal)}</b></span></div>`:''}`:'<div class="note empty-note">Nenhuma mão de obra sua nesta OS ainda.</div>'}
-    ${(st==='andamento'&&podeLiberarOS(o))?`<div class="form-actions" style="margin-top:16px"><button class="btn green" style="width:100%" onclick='liberarCarro("${o.id}")'>🚗 Carro pronto — Liberar para entrega</button></div><div class="hint" style="margin-top:6px">Ao liberar, o carro vai para "Liberados" e o administrativo recebe o aviso de entrega.</div>`:''}`;
+      ${verCom?`<div class="os-total"><span class="l"><b>Seu total de mão de obra</b></span><span class="v"><b>${moneyFmt(meuTotal)}</b></span></div>`:''}`:'<div class="note empty-note">Nenhuma mão de obra sua nesta OS ainda.</div>'}`;
+  box.innerHTML=cab+abasOSHtml(o,[
+    ['entrada','1 · Entrada|e diagnóstico',(o.midias||[]).length,aba1],
+    ['pecas','2 · Peças|necessárias',(o.pecas_prev||[]).length,blocoPecasNecessarias(o,ativa)],
+    ['orcamento','3 · Serviço',(o.itens||[]).length+minhas.length,aba3]])
+    +`${(st==='andamento'&&podeLiberarOS(o))?`<div class="form-actions" style="margin-top:16px"><button class="btn green" style="width:100%" onclick='liberarCarro("${o.id}")'>🚗 Carro pronto — Liberar para entrega</button></div><div class="hint" style="margin-top:6px">Ao liberar, o carro vai para "Liberados" e o administrativo recebe o aviso de entrega.</div>`:''}`;
 }
 function blocoDiagnostico(o){
-  const pp=o.pecas_prev||[];
-  const podeEd = ehMecanico() || pode('editar');
-  const lista = pp.length ? '<div class="rows">'+pp.map((p,i)=>`<div class="row"><div class="main"><div class="t">${esc(typeof p==='string'?p:(p.nome||''))}${(p&&p.qtd)?(' <span class="s">× '+esc(p.qtd)+'</span>'):''}</div></div>${podeEd?`<button class="btn sm ghost" onclick='removerPecaPrev("${o.id}",${i})'>✕</button>`:''}</div>`).join('')+'</div>' : '<div class="note empty-note" style="margin:0">Nenhuma peça anotada.</div>';
-  return `<div class="section-label">🔧 O que o mecânico encontrou</div>
+  return `<div class="section-label">🔧 Diagnóstico do mecânico — o que foi encontrado</div>
     <textarea id="diagBox" class="diag-area" rows="3" placeholder="Descreva os defeitos/problemas encontrados no carro…" oninput='autoDiag("${o.id}",this.value)'>${esc(o.obs_mecanico||'')}</textarea>
     <div class="hint" id="diagStatus" style="margin:4px 0 0">Salva sozinho enquanto você digita.</div>
-    ${botaoIA(o.id,'obs_mecanico','diagBox')}
-    <div class="section-label" style="margin-top:14px">🧰 Peças necessárias para o serviço (anotação do mecânico)</div>
-    ${lista}
-    ${podeEd?`<div class="peca-inline" style="margin-top:8px"><div class="grid2">
-      <div class="field"><label>Peça</label><input id="ppNome-${o.id}" placeholder="Nome da peça"></div>
-      <div class="field"><label>Qtd</label><input id="ppQtd-${o.id}" inputmode="numeric" placeholder="1"></div></div>
-      <div class="form-actions"><button class="btn sm green" onclick='adicionarPecaPrev("${o.id}")'>+ Anotar peça</button></div></div>`:''}`;
+    ${botaoIA(o.id,'obs_mecanico','diagBox')}`;
 }
+function relatoClienteHTML(o){ return `<div class="note-label">🗣️ Relato do cliente</div><div class="note ${o.reclamacao?'':'empty-note'}">${o.reclamacao?esc(o.reclamacao):'—'}</div>`; }
+
+/* ---------- Orçamento compacto ---------- */
+function tabelaPecasOS(o,ed){
+  const linhas=(o.itens||[]).map((i,k)=>{ const q=Number(i.qtde)||1, un=Number(i.valor)||0;
+    return `<div class="orc-lin${ed?' ed':''}">
+      <div class="orc-nome"><span class="t">${esc(i.nome)}</span>${(i.regra_id||regraPorNome(i.nome))?' <span class="badge prev">gera retorno</span>':''}${custoPecaOS(i)}</div>
+      <span class="orc-q" title="Quantidade">${nfeQtd(q)}</span>
+      <span class="orc-u" title="Valor unitário" data-q="${nfeQtd(q)} × ">${un?moneyFmt(un):'—'}</span>
+      <span class="orc-t valor-tag">${moneyFmt(un*q)}</span>
+      ${ed?`<button class="orc-x" title="Tirar do orçamento" aria-label="Tirar do orçamento" onclick='removerItemOS("${o.id}",${k})'>✕</button>`:''}</div>`; }).join('');
+  return `<div class="orc-tab"><div class="orc-cab${ed?' ed':''}"><span>Produto</span><span class="orc-q">Qtd</span><span class="orc-u">Unit.</span><span class="orc-t">Total</span>${ed?'<span></span>':''}</div>${linhas}</div>`;
+}
+function tabelaMdoOS(o){
+  const linhas=(o.maodeobra||[]).map(m=>{ const mec=(state.mecanicos||[]).find(x=>x.id===m.mecanico_id);
+    const quem=m.terc?('🏭 Terceirizado'+(m.prestador?(' · '+esc(m.prestador)):'')+(pode('valores')?(' · 🔒 pago '+moneyFmt(m.custo)+' · lucro '+moneyFmt((Number(m.valor)||0)-(Number(m.custo)||0))):''))
+      :(mec?('👨‍🔧 '+esc(mec.nome)):'<span style="color:var(--amber)">sem mecânico</span>');
+    return `<div class="orc-lin mdo"><div class="orc-nome"><span class="t">${esc(m.desc||'Mão de obra')}</span><span class="orc-quem">${quem}</span></div><span class="orc-t valor-tag">${moneyFmt(m.valor)}</span></div>`; }).join('');
+  return `<div class="orc-tab">${linhas}</div>`;
+}
+// Visão interna: valores em uma faixa; as duas porcentagens das peças discretas embaixo.
+function painelLucroOS(o){ const c=pecasCusto(o), t=tercCusto(o);
+  return `<div class="os-lucro-panel orc-lucro"><div class="lp-h">🔒 Visão interna — o cliente não vê isto</div>
+    <div class="orc-lucro-g">
+      <div><span>Custo das peças</span><b>${moneyFmt(c)}</b></div>
+      ${t>0?`<div><span>Pago a terceiros</span><b>${moneyFmt(t)}</b></div>`:''}
+      <div class="lucro"><span>Lucro da OS</span><b>${moneyFmt(osLucro(o))}</b></div></div>
+    <div class="orc-pct">Peças: margem de lucro sobre a venda <b>${c>0?margemPecasOS(o)+'%':'—'}</b> · % acima do preço de custo <b>${c>0?markupPecasOS(o)+'%':'—'}</b></div></div>`; }
+
+/* ---------- OS em abas ---------- */
+let osAbaSel={}; // aba escolhida em cada OS: sobrevive à sincronização e ao lançar peça
+function osAbaDe(o){ const a=osAbaSel[o.id]; if(a==='entrada'||a==='pecas'||a==='orcamento') return a; return ['liberado','executado','rejeitado'].includes(osStatus(o))?'orcamento':'entrada'; }
+function abasOSHtml(o,abas){ const sel=osAbaDe(o);
+  return `<div class="os-abas" role="tablist">${abas.map(([k,r,n])=>`<button type="button" role="tab" data-aba="${k}" class="${k===sel?'on':''}" aria-selected="${k===sel}" onclick='trocarAbaOS("${o.id}","${k}")'>${r.split('|').map((t,j)=>j?`<span class="aba-x"> ${t}</span>`:t).join('')}${n?` <span class="seg-n">${n}</span>`:''}</button>`).join('')}</div>
+    ${abas.map(([k,,,html])=>`<div class="os-aba" data-os-aba="${k}" role="tabpanel"${k===sel?'':' hidden'}>${html}</div>`).join('')}`; }
+function trocarAbaOS(oid,aba){ osAbaSel[oid]=aba;
+  document.querySelectorAll('#osDet [data-os-aba]').forEach(el=>{ el.hidden=el.dataset.osAba!==aba; });
+  document.querySelectorAll('#osDet .os-abas button').forEach(b=>{ const on=b.dataset.aba===aba; b.classList.toggle('on',on); b.setAttribute('aria-selected',on); }); }
+
+// O que ainda não foi incluído nas linhas de entrada: não se perde quando a tela redesenha (sincronização, foto enviada…).
+let osRasc={};
+function rascOS(id,v){ osRasc[id]=v; }
+function rascVal(id,padrao){ return esc(osRasc[id]!=null?osRasc[id]:(padrao||'')); }
+function focarDepois(id){ setTimeout(()=>{ const el=document.getElementById(id); if(el){ el.focus(); try{ el.scrollIntoView({block:'nearest'}); }catch(e){} } },30); }
+const ENTER_INCLUI=f=>`onkeydown='if(event.key==="Enter"&&!event.isComposing){event.preventDefault();${f}}'`;
+
+// Aba 2: peças que o mecânico precisa. Só a oficina vê (não sai na impressão nem na página do cliente).
+function blocoPecasNecessarias(o,ativa){
+  const pp=o.pecas_prev||[]; const podeEd=ativa&&(ehMecanico()||pode('editar'));
+  const praOrc=ativa&&pode('editar')&&!ehMecRestrito();
+  const nomeP=p=>typeof p==='string'?p:((p&&p.nome)||'');
+  const lista = pp.length ? '<div class="rows">'+pp.map((p,i)=>`<div class="row"><div class="main"><div class="t">${esc(nomeP(p))}${(p&&p.qtd)?(' <span class="s">× '+esc(p.qtd)+'</span>'):''}</div></div>${praOrc?`<button class="btn sm ghost" title="Levar esta peça para o orçamento" onclick='pecaPrevParaOrcamento("${o.id}",${i})'>➜ Orçamento</button>`:''}${podeEd?`<button class="btn sm ghost" title="Remover" onclick='removerPecaPrev("${o.id}",${i})'>✕</button>`:''}</div>`).join('')+'</div>' : '<div class="note empty-note" style="margin:0">Nenhuma peça anotada.</div>';
+  return `<div class="section-label">🧰 Peças necessárias para o serviço</div>
+    <div class="hint" style="margin:-4px 2px 10px">🔒 Só a oficina vê esta lista. Ela não sai na OS impressa nem na página do cliente.</div>
+    ${lista}
+    ${podeEd?`<div class="item-entrada" style="margin-top:8px">
+      <input id="ppNome-${o.id}" list="regrasList" autocomplete="off" placeholder="Peça que precisa" value="${rascVal('ppNome-'+o.id)}" oninput="rascOS(this.id,this.value)" ${ENTER_INCLUI(`adicionarPecaPrev("${o.id}")`)}>
+      <input id="ppQtd-${o.id}" class="ie-qtd" inputmode="numeric" placeholder="Qtd" value="${rascVal('ppQtd-'+o.id)}" oninput="rascOS(this.id,this.value)" ${ENTER_INCLUI(`adicionarPecaPrev("${o.id}")`)}>
+      <button class="btn sm green ie-ok" title="Incluir (Enter)" aria-label="Incluir peça" onclick='adicionarPecaPrev("${o.id}")'>✓</button></div>
+      <div class="hint" style="margin:6px 2px 0">Digite a peça e a quantidade e aperte <b>Enter</b> (ou ✓). A linha já volta vazia para a próxima.</div>`:''}`;
+}
+function pecaPrevParaOrcamento(oid,i){ const o=getOS(oid); const p=o&&(o.pecas_prev||[])[i]; if(!p) return;
+  const nome=typeof p==='string'?p:(p.nome||''); const q=(p&&p.qtd)?String(p.qtd):'';
+  osRasc['oiNome-'+oid]=nome; osRasc['oiQtd-'+oid]=q; const cat=pecaPorNome(nome); osRasc['oiVal-'+oid]=(cat&&cat.preco)?String(cat.preco).replace('.',','):'';
+  osAbaSel[oid]='orcamento'; renderOsDet(oid); focarDepois('oiVal-'+oid); toast('Confira o valor e aperte Enter para incluir'); }
+
+// Aba 3: lançar peça direto no orçamento. Enter (ou ✓) inclui e abre a próxima linha.
+function blocoEntradaItemOS(o){ if(!pode('editar')||ehMecRestrito()) return '';
+  const id=o.id, enter=ENTER_INCLUI(`adicionarItemOS("${id}")`);
+  return `<div class="item-entrada item-entrada-orc" style="margin-top:8px">
+      <input id="oiNome-${id}" list="regrasList" autocomplete="off" placeholder="Peça ou produto" value="${rascVal('oiNome-'+id)}" oninput='rascOS(this.id,this.value); sugerirPrecoItemOS("${id}")' ${enter}>
+      <input id="oiQtd-${id}" class="ie-qtd" inputmode="numeric" placeholder="Qtd" value="${rascVal('oiQtd-'+id)}" oninput="rascOS(this.id,this.value)" ${enter}>
+      <input id="oiVal-${id}" class="ie-val" inputmode="decimal" placeholder="Valor un." value="${rascVal('oiVal-'+id)}" oninput="rascOS(this.id,this.value)" ${enter}>
+      ${pode('valores')?`<input id="oiCusto-${id}" class="ie-val" inputmode="decimal" placeholder="🔒 Custo un." title="Custo interno — o cliente não vê" value="${rascVal('oiCusto-'+id)}" oninput="rascOS(this.id,this.value)" ${enter}>`:''}
+      <button class="btn sm green ie-ok" title="Incluir (Enter)" aria-label="Incluir peça" onclick='adicionarItemOS("${id}")'>✓</button></div>
+    <div class="hint" style="margin:6px 2px 0">Digite a peça, a quantidade e o valor e aperte <b>Enter</b> (ou ✓). A linha volta vazia para a próxima. Para tirar do estoque por nota ou lançar mão de obra, use <b>✏️ Editar orçamento completo</b>.</div>`;
+}
+function sugerirPrecoItemOS(oid){ const v=document.getElementById('oiVal-'+oid); if(!v||v.value.trim()) return;
+  const p=pecaPorNome(val('oiNome-'+oid)); if(p&&p.preco){ v.value=String(p.preco).replace('.',','); rascOS(v.id,v.value); } }
+function adicionarItemOS(oid){ const o=getOS(oid); if(!o) return; if(!pode('editar')){ toast('Sem permissão para editar'); return; }
+  const nome=tc((val('oiNome-'+oid)||'').trim()); if(!nome){ toast('Informe a peça'); focarDepois('oiNome-'+oid); return; }
+  const qtde=parseInt(val('oiQtd-'+oid))||1; const valor=moneyParse(val('oiVal-'+oid)); const custo=pode('valores')?moneyParse(val('oiCusto-'+oid)):0;
+  const r=regraPorNome(nome);
+  o.itens=Array.isArray(o.itens)?o.itens:[]; o.itens.push({id:uid(),nome,qtde,valor,custo,regra_id:r?r.id:null}); o.atualizado=Date.now();
+  ['oiNome-','oiQtd-','oiVal-','oiCusto-'].forEach(k=>delete osRasc[k+oid]);
+  osAbaSel[oid]='orcamento'; salvar(); renderOsDet(oid); focarDepois('oiNome-'+oid); toast('Peça incluída ✓'); }
+function removerItemOS(oid,k){ const o=getOS(oid); const i=o&&(o.itens||[])[k]; if(!i) return;
+  if((i.origens||[]).length){ toast('Esta peça saiu do estoque por nota. Tire pelo ✏️ Editar orçamento completo.'); return; }
+  confirmar('Tirar "'+i.nome+'" do orçamento?', function(){ const at=getOS(oid); if(!at) return; const x=(at.itens||[])[k]; if(!x||x.nome!==i.nome){ toast('A OS mudou. Confira e tente de novo.'); renderOsDet(oid); return; }
+    at.itens=at.itens.filter((_,j)=>j!==k); at.atualizado=Date.now(); salvar(); renderOsDet(oid); toast('Peça retirada'); }); }
+
 // Carro liberado: a administração ainda corrige o texto do mecânico e a observação interna (a geral já é aberta).
 function podeEditarObs(){ return pode('editar')&&!ehMecRestrito(); }
 function blocoObsLiberado(o){
@@ -1749,8 +1851,9 @@ function autoDiag(oid,valor){ const o=getOS(oid); if(!o) return; o.obs_mecanico=
   const st=document.getElementById('diagStatus'); if(st){ st.textContent='Salvando…'; }
   if(diagTimer) clearTimeout(diagTimer);
   diagTimer=setTimeout(function(){ cacheSave(); enviarMudancas(); const s=document.getElementById('diagStatus'); if(s){ s.textContent='Salvo ✓'; } }, 800); }
-function adicionarPecaPrev(oid){ const o=getOS(oid); if(!o) return; const nome=tc((val('ppNome-'+oid)||'').trim()); if(!nome){ toast('Informe a peça'); return; }
-  const qtd=(val('ppQtd-'+oid)||'').trim(); o.pecas_prev=Array.isArray(o.pecas_prev)?o.pecas_prev:[]; o.pecas_prev.push(qtd?{nome,qtd}:{nome}); o.atualizado=Date.now(); salvar(); renderOsDet(oid); toast('Peça anotada'); }
+function adicionarPecaPrev(oid){ const o=getOS(oid); if(!o) return; const nome=tc((val('ppNome-'+oid)||'').trim()); if(!nome){ toast('Informe a peça'); focarDepois('ppNome-'+oid); return; }
+  const qtd=(val('ppQtd-'+oid)||'').trim(); o.pecas_prev=Array.isArray(o.pecas_prev)?o.pecas_prev:[]; o.pecas_prev.push(qtd?{nome,qtd}:{nome}); o.atualizado=Date.now();
+  delete osRasc['ppNome-'+oid]; delete osRasc['ppQtd-'+oid]; osAbaSel[oid]='pecas'; salvar(); renderOsDet(oid); focarDepois('ppNome-'+oid); toast('Peça anotada ✓'); }
 function removerPecaPrev(oid,i){ const o=getOS(oid); if(!o) return; o.pecas_prev=(o.pecas_prev||[]).filter((_,x)=>x!==i); o.atualizado=Date.now(); salvar(); renderOsDet(oid); }
 
 function podeMidiaOS(o){ const st=osStatus(o); return (st==='agendamento'||st==='aguardando'||st==='andamento') && (ehMecanico()||pode('editar')); }
@@ -1854,9 +1957,10 @@ function renderPagamentosOS(o){
   }
   bloco+=`<div class="section-label">${faseAdiant?'Adiantamentos':'Pagamentos'}</div>`;
   bloco+= pgs.length?`<div class="rows">${linhas}</div>`:`<div class="note empty-note">${faseAdiant?'Nenhum adiantamento.':'Nenhum pagamento lançado.'}</div>`;
-  if(descontoTotal(o)>0) bloco+=`<div class="os-total"><span class="l">Subtotal</span><span class="v">${moneyFmt(osTotalBruto(o))}</span></div><div class="os-total"><span class="l">Descontos</span><span class="v" style="color:var(--amber)">− ${moneyFmt(descontoTotal(o))}</span></div><div class="os-total"><span class="l"><b>Total com desconto</b></span><span class="v"><b>${moneyFmt(osTotal(o))}</b></span></div>`;
-  bloco+=`<div class="os-total"><span class="l">${faseAdiant?'Adiantado':'Pago'}</span><span class="v" style="color:var(--green)">${moneyFmt(pago)}</span></div>
-    <div class="os-total"><span class="l"><b>Restante</b></span><span class="v"><b style="color:${rest>0?'var(--red)':'var(--green)'}">${moneyFmt(rest)}</b></span></div>`;
+  // Resumo numa faixa só (antes eram caixas grandes uma embaixo da outra).
+  if(descontoTotal(o)>0) bloco+=`<div class="orc-totais"><div><span class="l">Subtotal</span><span class="valor-tag">${moneyFmt(osTotalBruto(o))}</span></div><div><span class="l">Descontos</span><span class="valor-tag" style="color:var(--amber)">− ${moneyFmt(descontoTotal(o))}</span></div><div class="tot"><span class="l">Total com desconto</span><span class="valor-tag">${moneyFmt(osTotal(o))}</span></div></div>`;
+  bloco+=`<div class="orc-totais dois"><div><span class="l">${faseAdiant?'Adiantado':'Pago'}</span><span class="valor-tag">${moneyFmt(pago)}</span></div>
+    <div class="tot" style="border-color:${rest>0?'var(--red)':'var(--green)'}"><span class="l">Restante</span><span class="valor-tag" style="color:${rest>0?'var(--red)':'var(--green)'}">${moneyFmt(rest)}</span></div></div>`;
   if(faseReceber && rest>0.005 && podeReceberNota()) bloco+=`<div class="form-actions" style="margin-top:8px"><button class="btn" onclick='abrirReceberNota("${o.id}")'>📄 Gerar contas a receber (boleto)</button></div>`;
   if(faseAdiant && podeVal) bloco+=`<div class="form-actions" style="margin-top:8px"><button class="btn" onclick='pagamentoModal("${o.id}","adiantamento")'>💵 Adiantamento</button></div>`;
   return bloco;
@@ -2667,13 +2771,13 @@ function renderOsItens(){ const box=document.getElementById('osItensBox');
   const verCusto=pode('valores');
   box.innerHTML=osItens.map(row=>`<div class="os-item-wrap"><div class="os-row">
     <div class="os-serv combo">
-      <input class="os-nome" autocomplete="off" placeholder="Peça/serviço — clique ▾ ou digite" value="${esc(row.nome)}"
+      <input class="os-nome" data-item="${row.id}" autocomplete="off" placeholder="Peça/serviço — clique ▾ ou digite" value="${esc(row.nome)}" onkeydown="osItemEnter(event,'${row.id}')"
         oninput="comboInput('${row.id}',this.value)" onfocus="comboRender('${row.id}',this.value)" onblur="comboBlur('${row.id}')">
       <button type="button" class="combo-arrow" onmousedown="event.preventDefault(); comboToggle('${row.id}')">▾</button>
       <div class="combo-list" id="combo-${row.id}"></div>
     </div>
-    <input class="os-qtd" inputmode="numeric" title="Quantidade" placeholder="Qtd" value="${esc(row.qtde||'1')}" oninput="setOsItem('${row.id}','qtde',this.value)">
-    <input class="os-val" inputmode="decimal" placeholder="Venda un. 0,00" value="${esc(row.valor)}" oninput="setOsItem('${row.id}','valor',this.value)">
+    <input class="os-qtd" inputmode="numeric" title="Quantidade" placeholder="Qtd" value="${esc(row.qtde||'1')}" oninput="setOsItem('${row.id}','qtde',this.value)" onkeydown="osItemEnter(event,'${row.id}')">
+    <input class="os-val" inputmode="decimal" placeholder="Venda un. 0,00" value="${esc(row.valor)}" oninput="setOsItem('${row.id}','valor',this.value)" onkeydown="osItemEnter(event,'${row.id}')">
     <button class="rm" onclick="removeOsItem('${row.id}')">✕</button></div>
     ${verCusto?(row._orig&&(row._orig.origens||[]).length
       ?`<div class="os-custo-row"><span class="ocl">🔒 Custo da nota (un.)</span><input class="os-custo" readonly title="Peça ligada a nota de compra: o custo vem da nota" value="${esc(row.custo||'')}"><span class="os-lucro-mini" id="lucro-${row.id}"></span></div>`
@@ -2742,6 +2846,14 @@ function comboBlur(id){ setTimeout(function(){ const el=document.getElementById(
 function comboPick(id,nome){ const r=osItens.find(x=>x.id===id); if(r){ r.nome=nome; const p=pecaPorNome(nome); if(p&&p.preco&&!moneyParse(r.valor)) r.valor=String(p.preco).replace('.',','); } const el=document.getElementById('combo-'+id); if(el) el.classList.remove('open'); renderOsItens(); }
 function setOsItem(id,k,v){ const r=osItens.find(x=>x.id===id); if(r) r[k]=v; if(k==='valor'||k==='qtde'){ atualizaTotal(); atualizaLucroPecas(); } else if(k==='custo'){ atualizaLucroPecas(); } else calcOsPrevia(); }
 function addOsItem(){ osItens.push({id:uid(),nome:'',qtde:'1',valor:'',custo:''}); renderOsItens(); }
+// Enter numa linha de peça do editor: confirma e já abre (ou pula para) a próxima linha.
+function osItemEnter(ev,id){ if(ev.key!=='Enter'||ev.isComposing) return; ev.preventDefault();
+  const k=osItens.findIndex(x=>x.id===id), r=osItens[k]; if(!r) return;
+  if(!(r.nome||'').trim()){ toast('Informe a peça'); return; }
+  const lista=document.getElementById('combo-'+id); if(lista) lista.classList.remove('open');
+  let prox=osItens.slice(k+1).find(x=>!(x.nome||'').trim());
+  if(!prox){ addOsItem(); prox=osItens[osItens.length-1]; }
+  setTimeout(()=>{ const el=document.querySelector('#osItensBox .os-nome[data-item="'+prox.id+'"]'); if(el) el.focus(); },20); }
 function togglePecaInline(){ const box=document.getElementById('pcInline'); if(!box) return;
   if(box.innerHTML){ box.innerHTML=''; return; }
   box.innerHTML=`<div class="peca-inline"><div class="grid2">
