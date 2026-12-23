@@ -3173,12 +3173,12 @@ function renderMais(){
     if(telaLiberada('fornecedores')) h+=item('🏭','Fornecedores','Lojistas e fornecedores (CNPJ)',`goTab("fornecedores")`);
     if(telaLiberada('fornecedores')) h+=item('🧾',alertaCompras.novas?`Notas de compra <span class="nav-badge" style="background:var(--gold);color:#0C0E10">${alertaCompras.novas} nova${alertaCompras.novas>1?'s':''}</span>`:'Notas de compra','NF-e dos fornecedores (SEFAZ) e cadastro de peças',`goTab("notas_compra")`);
     if(telaLiberada('fornecedores')) h+=item('📦','Estoque de peças','O que sobrou das compras e de onde veio',`goTab("estoque")`);
-    if(telaLiberada('fornecedores')) h+=item('🧮','Fiscal','Regras das peças na nota e estimativa do Simples',`goTab("fiscal")`);
+    if(telaLiberada('fiscal')) h+=item('🧮','Fiscal','Regras das peças, notas, dados da empresa e certificado',`goTab("fiscal")`);
   }
   if(ehGestor()){
     h+=`<div class="lbl-sec-mais">Análise</div>`;
     h+=item('📊','Relatórios & Dashboard','Serviços, caixa, comparações e melhorias',`goTab("relatorios")`);
-    if(!telaLiberada('fornecedores')) h+=item('🧮','Fiscal','Estimativa do Simples (DAS)',`goTab("fiscal")`);
+    if(!telaLiberada('fiscal')) h+=item('🧮','Simples (DAS)','Estimativa do imposto do mês',`goTab("fiscal")`);
   }
   if(telaLiberada('boletos')||telaLiberada('financeiro')){
     h+=`<div class="lbl-sec-mais">Recebimentos &amp; Pagamentos</div>`;
@@ -3245,19 +3245,19 @@ function competenciaAtualIni(){ const d=hoje(); return toISO(new Date(d.getFullY
 
 /* ---- Permissões ---- */
 /* ===== PERFIS DE ACESSO (flexível) ===== */
-const FLAGS_TELAS=[['painel','Painel'],['ordens','Ordens de serviço'],['clientes','Clientes'],['veiculos','Veículos'],['financeiro','Financeiro'],['saldos','Saldos (caixa e banco)'],['fornecedores','Fornecedores'],['boletos','Boletos a receber'],['regras','Tabela de Revisões'],['config','Configurações'],['acessos','Gerenciar acessos'],['folha','Folha de pagamento'],['auditoria','Registro de auditoria']];
-const FLAGS_ACOES=[['editar','Cadastrar / editar'],['excluir','Excluir registros'],['valores','Ver valores (R$)'],['liberar','Liberar carro'],['receber','Receber / finalizar OS'],['relatorios','Ver relatório de comissões'],['ver_comissao','Mecânico vê a própria mão de obra/comissão (R$)'],['reabrir','Reabrir / mudar status de OS'],['importar','Importar clientes'],['melhorar_ia','Melhorar observações com IA']];
+const FLAGS_TELAS=[['painel','Painel'],['ordens','Ordens de serviço'],['clientes','Clientes'],['veiculos','Veículos'],['financeiro','Financeiro'],['saldos','Saldos (caixa e banco)'],['fornecedores','Fornecedores'],['fiscal','Fiscal (configuração, dados da empresa e certificado)'],['boletos','Boletos a receber'],['regras','Tabela de Revisões'],['config','Configurações'],['acessos','Gerenciar acessos'],['folha','Folha de pagamento'],['auditoria','Registro de auditoria']];
+const FLAGS_ACOES=[['editar','Cadastrar / editar'],['excluir','Excluir registros'],['valores','Ver valores (R$)'],['liberar','Liberar carro'],['receber','Receber / finalizar OS'],['relatorios','Ver relatório de comissões'],['ver_comissao','Mecânico vê a própria mão de obra/comissão (R$)'],['reabrir','Reabrir / mudar status de OS'],['importar','Importar clientes'],['melhorar_ia','Melhorar observações com IA'],['emitir_nota','Emitir e cancelar nota fiscal']];
 const FLAGS_MIDIA=[['midia_entrada','Fotos/vídeos da entrada'],['midia_problemas','Fotos/vídeos dos problemas']];
 const TODAS_FLAGS=[...FLAGS_TELAS,...FLAGS_ACOES,...FLAGS_MIDIA,['modo_mec','Modo mecânico (vê só as OS dele)']].map(x=>x[0]);
 function flagsAll(v){ const o={}; TODAS_FLAGS.forEach(k=>o[k]=v); return o; }
 const PERFIS_PADRAO=[
   {id:'mecanico',nome:'Mecânico',icone:'🔧',sistema:true,flags:Object.assign(flagsAll(false),{ordens:true,editar:true,liberar:true,midia_entrada:true,midia_problemas:true,modo_mec:true})},
-  {id:'atendente',nome:'Atendente',icone:'🧾',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,fornecedores:true,boletos:true,regras:true,editar:true,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,melhorar_ia:true})},
-  {id:'gestor',nome:'Gestor',icone:'👔',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,saldos:true,fornecedores:true,boletos:true,regras:true,editar:true,excluir:false,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,reabrir:true,auditoria:true,importar:true,melhorar_ia:true})},
+  {id:'atendente',nome:'Atendente',icone:'🧾',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,fornecedores:true,boletos:true,regras:true,editar:true,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,melhorar_ia:true,emitir_nota:true})},
+  {id:'gestor',nome:'Gestor',icone:'👔',sistema:true,flags:Object.assign(flagsAll(false),{ver_comissao:true,painel:true,ordens:true,clientes:true,veiculos:true,financeiro:true,saldos:true,fornecedores:true,fiscal:true,boletos:true,regras:true,editar:true,excluir:false,valores:true,liberar:true,receber:true,midia_entrada:true,midia_problemas:true,folha:true,relatorios:true,reabrir:true,auditoria:true,importar:true,melhorar_ia:true,emitir_nota:true})},
   {id:'admin',nome:'Administrador',icone:'👑',sistema:true,flags:flagsAll(true)},
 ];
 function getPerfis(){ if(!state.perfis||!Array.isArray(state.perfis)||!state.perfis.length){ state.perfis=PERFIS_PADRAO.map(p=>({...p,flags:{...p.flags}})); } return state.perfis; }
-function carregarPerfis(){ try{ if(state.config&&state.config.perfis_json){ const arr=JSON.parse(state.config.perfis_json); if(Array.isArray(arr)&&arr.length) state.perfis=arr; } }catch(e){} getPerfis().forEach(p=>{ if(p.flags&&p.flags.melhorar_ia===undefined) p.flags.melhorar_ia=PERFIS_PADRAO.some(x=>x.id===p.id&&x.flags.melhorar_ia); }); }
+function carregarPerfis(){ try{ if(state.config&&state.config.perfis_json){ const arr=JSON.parse(state.config.perfis_json); if(Array.isArray(arr)&&arr.length) state.perfis=arr; } }catch(e){} getPerfis().forEach(p=>{ if(!p.flags) return; ['melhorar_ia','fiscal','emitir_nota'].forEach(k=>{ if(p.flags[k]===undefined) p.flags[k]=PERFIS_PADRAO.some(x=>x.id===p.id&&x.flags[k]); }); }); }
 function salvarPerfis(){ state.config.perfis_json=JSON.stringify(getPerfis()); salvar(); }
 function contaUsuariosPerfil(pid){ return (state.usuarios||[]).filter(u=>{ if(u.papel==='admin') return pid==='admin'; return (u.perfil||perfilPadraoLegado(u))===pid; }).length; }
 function renderPerfis(){
@@ -3613,7 +3613,7 @@ function aplicarBadgeMais(){
 }
 /* Certificado enviado pela tela vencendo (30 dias) ou vencido: aviso no Painel. */
 function alertaCertificadoHtml(){
-  const v=alertaCompras&&alertaCompras.certificadoVence; if(!v) return '';
+  const v=alertaCompras&&alertaCompras.certificadoVence; if(!v||!telaLiberada('fiscal')) return '';
   const d=diasAte(v); if(d>30) return '';
   return `<div class="alert-lib" style="border-color:${d<0?'#E5675C':'#E8B23A'}"><div class="al-head" style="color:${d<0?'#E5675C':'#E8B23A'}">🔐 Certificado digital ${d<0?'VENCIDO — as notas fiscais não saem':'vence em '+d+' dia(s)'}</div>
     <div class="al-row" onclick='fiscalAba="empresa"; goTab("fiscal")'><div><div class="t">Renove com a certificadora e envie o novo em Fiscal → Empresa →</div></div></div></div>`;
@@ -3822,7 +3822,7 @@ Chave: ${esc(n.chave)}${n.manifesto_msg?('\nCiência: '+esc(n.manifesto_msg)):''
       :'<div class="note" style="margin-top:10px">Os itens aparecem quando a SEFAZ liberar o XML completo (alguns minutos depois da ciência). Toque em “Buscar na SEFAZ” mais tarde.</div>'}
     ${(n.devolucoes_forn||[]).length?`<div class="note" style="margin-top:8px;white-space:normal">↩ O fornecedor já emitiu nota de devolução de peças desta compra: ${n.devolucoes_forn.map(d=>`<a href="#" style="color:var(--gold)" onclick='event.preventDefault();openNotaCompra("${d.chave}")'>NF ${esc(d.numero||'')}</a>`).join(', ')}. Essas peças já saíram do saldo.</div>`:''}
     ${nfeDevolucoesHtml(n)}
-    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${n.status==='completa'&&pode('editar')&&n.itens.some(i=>i.saldo>0)?`<button class="btn gold" onclick='abrirDevolucao("${chave}")'>↩ Devolver itens</button>`:''}${n.status==='completa'&&!retForn&&podeContaNota()?`<button class="btn" onclick='abrirContaNotaDaCompra("${chave}")'>💸 Conta a pagar</button>`:''}${n.status==='completa'?`<a class="btn" href="${API_FISCAL}/xml?chave=${n.chave}">Baixar XML</a>`:''}${manual&&pode('editar')&&!n.itens.some(i=>(i.destinos||[]).length)?`<button class="btn" style="color:var(--red)" onclick='excluirEntradaManual("${chave}")'>Excluir</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`);
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${n.status==='completa'&&pode('editar')&&pode('emitir_nota')&&n.itens.some(i=>i.saldo>0)?`<button class="btn gold" onclick='abrirDevolucao("${chave}")'>↩ Devolver itens</button>`:''}${n.status==='completa'&&!retForn&&podeContaNota()?`<button class="btn" onclick='abrirContaNotaDaCompra("${chave}")'>💸 Conta a pagar</button>`:''}${n.status==='completa'?`<a class="btn" href="${API_FISCAL}/xml?chave=${n.chave}">Baixar XML</a>`:''}${manual&&pode('editar')&&!n.itens.some(i=>(i.destinos||[]).length)?`<button class="btn" style="color:var(--red)" onclick='excluirEntradaManual("${chave}")'>Excluir</button>`:''}<button class="btn" onclick="closeModal()">Fechar</button></div>`);
 }
 /* Devolução ao fornecedor: NF-e de devolução (finalidade 4) de parte dos itens de uma nota de compra. */
 function nfeDevolucoesHtml(n){
@@ -3837,7 +3837,7 @@ function nfeDevolucoesHtml(n){
     ${Number(d.tp_amb)!==1&&d.status==='autorizada'?'<div class="s" style="color:var(--gold)">Teste: não mexe no estoque</div>':''}</div>
     ${d.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/danfe?id=${d.id}">📄 DANFE / PDF</a>
       <a class="btn sm ghost" href="${API_FISCAL}/xml_saida?id=${d.id}">⬇️ XML</a>
-      ${d.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNotaSaida("${d.id}","")'>Cancelar devolução</button>`:''}</div>`:''}</div>`).join('')}</div></div>`;
+      ${d.status==='autorizada'&&pode('emitir_nota')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNotaSaida("${d.id}","")'>Cancelar devolução</button>`:''}</div>`:''}</div>`).join('')}</div></div>`;
 }
 // Sugestão do CFOP: com substituição tributária na compra → 5411; sem → 5202 (o servidor troca 5→6 se o fornecedor for de fora).
 function cfopDevolucaoSug(i){ const st=['10','30','60','70','201','202','203','500'].includes(String(i.icms_cst||''))||['5401','5403','5405','6401','6403','6404','5655','6655','5656','6656'].includes(String(i.cfop||''));
@@ -4076,8 +4076,10 @@ async function carregarRegrasFiscais(){
 }
 function renderFiscal(){
   const box=document.getElementById('fiscalBox'); if(!box) return;
-  if(!telaLiberada('fornecedores')&&!ehGestor()){ box.innerHTML='<div class="note empty-note">Sem permissão.</div>'; return; }
-  const abas=[['regras','Regras das peças'],['emissao','Nota de peças'],['servico','Nota de serviço'],['simples','Simples (estimativa)'],['empresa','Empresa']].filter(a=>a[0]!=='simples'||ehGestor());
+  // Configuração fiscal, dados da empresa e certificado: só com a permissão "Fiscal". O gestor sem ela vê só a estimativa do Simples.
+  const podeFiscal=telaLiberada('fiscal');
+  if(!podeFiscal&&!ehGestor()){ box.innerHTML='<div class="note empty-note">Sem permissão. Peça ao administrador a permissão "Fiscal".</div>'; return; }
+  const abas=[['regras','Regras das peças'],['emissao','Nota de peças'],['servico','Nota de serviço'],['simples','Simples (estimativa)'],['empresa','Empresa']].filter(a=>a[0]==='simples'?ehGestor():podeFiscal);
   if(!abas.some(a=>a[0]===fiscalAba)) fiscalAba='regras';
   box.innerHTML=`<div class="seg" style="display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap">${abas.map(a=>`<button class="btn sm ${fiscalAba===a[0]?'gold':''}" onclick="fiscalAba='${a[0]}'; renderFiscal()">${a[1]}</button>`).join('')}</div><div id="fiscalConteudo"><div class="note">Carregando…</div></div>`;
   const pronto=()=>{ if(fiscalAba==='regras') desenharRegrasFiscais(); else if(fiscalAba==='emissao') desenharEmissaoCfg(); else if(fiscalAba==='servico') desenharServicoCfg(); else if(fiscalAba==='empresa') desenharEmpresaCfg(); else desenharSimples(); };
@@ -4268,7 +4270,7 @@ function nfeAmbChip(tp){ return Number(tp)===1?'<span class="badge" style="color
 function nfeStChip(s){ const m={autorizada:['Autorizada','#48B98A'],rejeitada:['Rejeitada','#E5675C'],cancelada:['Cancelada','#9AA3AF']}[s]||[s,'#9AA3AF'];
   return `<span class="badge" style="color:${m[1]};border-color:${m[1]}">${m[0]}</span>`; }
 function blocoNotasOS(o){
-  const temPecas=(o.itens||[]).length>0, temMdo=(o.maodeobra||[]).length>0;
+  const emite=pode('emitir_nota'); const temPecas=emite&&(o.itens||[]).length>0, temMdo=emite&&(o.maodeobra||[]).length>0;
   return `<div class="section-label" style="margin-top:14px"><span>Notas fiscais</span></div>
     <div class="form-actions" style="margin-top:0;flex-wrap:wrap">
       ${temPecas?`<button class="btn sm gold" onclick='abrirEmissaoNota("${o.id}")'>🧾 Emitir nota das peças</button>`:''}
@@ -4295,7 +4297,7 @@ function linhaNotaSaida(n){
     ${n.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/danfe?id=${n.id}">📄 DANFE / PDF</a>
       <a class="btn sm ghost" href="${API_FISCAL}/xml_saida?id=${n.id}">⬇️ XML</a>
       ${n.status==='cancelada'?`<a class="btn sm ghost" href="${API_FISCAL}/xml_saida?id=${n.id}&evento=cancelamento">⬇️ XML do cancelamento</a>`:''}
-      ${n.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNotaSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
+      ${n.status==='autorizada'&&pode('emitir_nota')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNotaSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
 }
 // Linhas da nota a partir da OS: cada peça com a regra da nota de compra ligada (ou da peça);
 // o desconto da peça e a parte do desconto geral que cabe a ela.
@@ -4345,7 +4347,7 @@ function linhaNfse(n){
     ${n.status!=='rejeitada'?`<div class="form-actions" style="margin-top:6px"><a class="btn sm" target="_blank" href="${API_FISCAL}/nfse_danfse?id=${n.id}">📄 DANFSe / PDF</a><a class="btn sm ghost" href="${API_FISCAL}/nfse_xml?id=${n.id}">⬇️ XML</a>
       ${n.chave?`<button class="btn sm ghost" onclick='copiarTexto("${n.chave}","Chave da NFS-e copiada")'>Copiar chave</button>`:''}
       ${n.status==='cancelada'?`<a class="btn sm ghost" href="${API_FISCAL}/nfse_xml?id=${n.id}&evento=cancelamento">⬇️ XML do cancelamento</a>`:''}
-      ${n.status==='autorizada'&&pode('editar')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNfseSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
+      ${n.status==='autorizada'&&pode('emitir_nota')?`<button class="btn sm ghost" style="color:var(--red)" onclick='cancelarNfseSaida("${n.id}","${n.ordem_id}")'>Cancelar nota</button>`:''}</div>`:''}</div>`;
 }
 function copiarTexto(t,msg){ try{ navigator.clipboard.writeText(t).then(()=>toast(msg||'Copiado ✓')); }catch(e){ pedirTexto('Não deu para copiar sozinho. Selecione o texto abaixo e copie:',{titulo:'Copiar',valor:t,somenteLeitura:true}); } }
 /* Valor da mão de obra e o desconto dela (próprio + parte proporcional do desconto geral, igual às peças). */
@@ -5223,14 +5225,16 @@ function cxFiltrar(){ cxDe=val('cxDe')||''; cxAte=val('cxAte')||''; const de=cxD
   const movs=caixaPeriodo(de,ate).sort((a,b)=>dataCaixa(b).localeCompare(dataCaixa(a))||(b.criado||0)-(a.criado||0));
   // Boletos lançados no período que ainda não foram pagos: aparecem na lista, mas fora dos totais.
   const abertos=(state.caixa||[]).filter(m=>boletoAPagar(m)&&(m.data||'')>=de&&(m.data||'')<=ate);
-  const somaForma=(tipo)=>{ const r={pix:0,dinheiro:0,cartao:0}; movs.filter(m=>m.tipo===tipo).forEach(m=>{ r[m.forma]=(r[m.forma]||0)+(tipo==='entrada'?(Number(m.liquido)||Number(m.valor)||0):(Number(m.valor)||0)); }); return r; };
+  const somaForma=(tipo)=>{ const r={pix:0,dinheiro:0,cartao:0}; movs.filter(m=>m.tipo===tipo).forEach(m=>{ const f=m.forma||'outros'; r[f]=(r[f]||0)+(tipo==='entrada'?(Number(m.liquido)||Number(m.valor)||0):(Number(m.valor)||0)); }); return r; };
   const entF=somaForma('entrada'), saiF=somaForma('saida');
   const entBruto=movs.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(Number(m.valor)||0),0);
   const entLiq=movs.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(Number(m.liquido)||Number(m.valor)||0),0);
   const taxas=movs.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(Number(m.taxa)||0),0);
   const saiTot=movs.filter(m=>m.tipo==='saida').reduce((s,m)=>s+(Number(m.valor)||0),0);
   const saldo=entLiq-saiTot;
-  const linhaForma=(r)=>`PIX ${moneyFmt(r.pix||0)} · Dinheiro ${moneyFmt(r.dinheiro||0)} · Cartão ${moneyFmt(r.cartao||0)}`;
+  // Todas as formas: antes só PIX/Dinheiro/Cartão apareciam e o boleto (e o que não tem forma) sumia da conta, embora entrasse no saldo.
+  const linhaForma=(r)=>{ const base=['pix','dinheiro','cartao']; const outras=Object.keys(r).filter(k=>!base.includes(k)&&Math.abs(r[k])>0.004);
+    return [...base,...outras].map(k=>`${k==='outros'?'Outros':formaLabel(k)} ${moneyFmt(r[k]||0)}`).join(' · '); };
   document.getElementById('caixaResumo').innerHTML=`
     <div class="sf-grid" style="margin-bottom:8px">
       <div class="sf-item"><span class="sf-l">▲ Entradas (líq.)</span><b class="sf-v" style="color:var(--green)">${moneyFmt(entLiq)}</b></div>
